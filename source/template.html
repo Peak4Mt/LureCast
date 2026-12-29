@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>LureCast</title>
+<style>
+  :root { --blue:#008fcc; --deep:#007db3; --ink:#06516f; --wood:#805920; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#000; }
+  body { font-family:"Hiragino Kaku Gothic Pro",Meiryo,"MS PGothic",sans-serif; user-select:none; -webkit-user-select:none; }
+  #stage { position:absolute; left:50%; top:50%; width:640px; height:360px; overflow:hidden; transform-origin:center; }
+  canvas { position:absolute; left:0; top:0; width:640px; height:360px; touch-action:none; }
+  .hidden { display:none !important; }
+
+  /* Side buttons: the starter's own SVG pills, sliding out on hover */
+  .pill { position:absolute; left:calc(100% - 50px); width:312.4px; height:34.5px; border:0; padding:0; background:none; cursor:pointer; transition:left .16s ease-out; }
+  .pill:hover,.pill:focus-visible { left:calc(100% - 270px); outline:none; }
+  .pill img { display:block; width:312.4px; height:34.5px; pointer-events:none; }
+
+  .card { position:absolute; background:linear-gradient(#fff,#e6e6e6); border:4px solid var(--blue); border-radius:17px; color:var(--ink); }
+  #coins { left:8px; top:8px; height:34px; padding:2px 14px 0 8px; font-size:18px; font-weight:bold; display:flex; align-items:center; gap:7px; padding-top:0; }
+  .coin { width:16px; height:16px; border-radius:50%; background:#ffc933; border:2px solid #c48a00; display:inline-block; flex:none; }
+  #weather { left:8px; top:46px; padding:1px 11px 2px; font-size:11px; font-weight:bold; color:var(--blue); border-width:3px; text-transform:uppercase; letter-spacing:1px; }
+  #spot { left:8px; bottom:7px; width:228px; padding:5px 9px 7px; font-size:11px; border-width:3px; border-radius:12px; pointer-events:none; }
+  #spot h4 { margin:0 0 3px; font-size:12px; color:var(--blue); }
+  #spot .row { display:flex; justify-content:space-between; gap:6px; line-height:15px; white-space:nowrap; }
+  #toast { left:calc(50% - 116px); top:8px; width:232px; height:50px; display:flex; align-items:center; gap:8px; padding:0 10px; font-size:11px; transition:transform .2s,opacity .2s; pointer-events:none; }
+  #toast.off { opacity:0; transform:translateY(-70px); }
+  #toast img { width:48px; height:32px; object-fit:contain; flex:none; }
+  #toast b { font-size:13px; display:block; white-space:nowrap; }
+  #toast b.long { font-size:11px; }
+  #hint { right:8px; bottom:7px; max-width:calc(100% - 252px); text-align:center; padding:3px 14px; font-size:12px; border-width:3px; pointer-events:none; }
+
+  #veil { position:absolute; inset:0; background:rgba(0,40,70,.45); }
+  #panel { left:max(26px, calc(50% - 340px)); right:max(26px, calc(50% - 340px)); top:18px; bottom:18px; padding:40px 14px 10px; }
+  #panel h2 { position:absolute; left:0; right:0; top:2px; margin:0; text-align:center; font-weight:normal; font-size:26px; color:#fff; -webkit-text-stroke:5px var(--blue); paint-order:stroke fill; letter-spacing:2px; }
+  #close { position:absolute; right:6px; top:3px; width:34px; height:34px; border-radius:50%; border:4px solid var(--blue); background:linear-gradient(#fff,#e6e6e6); cursor:pointer; padding:0; }
+  #close::before, #close::after { content:""; position:absolute; left:5px; top:11px; width:16px; height:4px; background:var(--blue); transform:rotate(45deg); }
+  #close::after { transform:rotate(-45deg); }
+  #body { height:100%; overflow-y:auto; font-size:12px; scrollbar-color:var(--blue) transparent; }
+  /* Panel buttons, built like the starter's: rounded left end, blue rim, icon then capitals, slides left on hover */
+  .btn { position:relative; flex:none; font:inherit; font-size:14px; letter-spacing:1px; text-transform:uppercase; color:var(--blue); -webkit-text-stroke:.8px currentColor;
+    height:32px; min-width:132px; padding:0 12px 0 38px; text-align:left; white-space:nowrap; background:linear-gradient(#fff,#e6e6e6); border:4px solid var(--blue); border-radius:17px; cursor:pointer; transition:transform .16s ease-out; }
+  .btn::before { content:""; position:absolute; left:10px; top:5px; border-left:13px solid currentColor; border-top:7px solid transparent; border-bottom:7px solid transparent; }
+  .btn.buy::before { display:none; }
+  .btn .coin { position:absolute; left:8px; top:4px; }
+  .btn:hover:not(:disabled), .btn:focus-visible { transform:translateX(-6px); outline:none; }
+  .btn:disabled { color:#8a9aa3; border-color:#aabbc4; cursor:default; }
+  .item { display:flex; align-items:center; gap:10px; padding:3px 4px; border-bottom:2px solid #cfe6f1; }
+  .item .info { flex:1; }
+  .item b { font-size:13px; }
+  .pips { display:inline-block; margin-left:8px; }
+  .pips i { display:inline-block; width:7px; height:7px; margin-right:2px; border-radius:50%; background:#c4dbe6; }
+  .pips i.on { background:var(--blue); }
+  .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  .fish { border:2px solid #9dcde3; border-radius:10px; background:#fff; text-align:center; padding:4px 2px; font-size:9.5px; line-height:12px; }
+  .fish img { width:80px; height:36px; object-fit:contain; display:block; margin:0 auto; }
+  .fish.unknown img { filter:brightness(0) opacity(.25); }
+  .fish b { display:block; font-size:10.5px; }
+  .junkcard { border:2px solid #cbbfa8; border-radius:10px; background:#fff; text-align:center; padding:4px 2px; font-size:9.5px; line-height:12px; }
+  .junkcard[data-art] { cursor:pointer; }
+  .junkcard[data-art]:hover { border-color:var(--blue); }
+  .jump { font:inherit; font-size:12px; font-weight:bold; color:#fff; background:#1f9d6b; border:3px solid #126443; border-radius:8px; padding:4px 16px; cursor:pointer; box-shadow:0 2px 0 #126443; }
+  .jump:hover { background:#27b57d; }
+  #walk { left:8px; top:72px; display:flex; align-items:center; gap:6px; padding:1px 4px; font-size:11px; font-weight:bold; border-width:3px; }
+  #walk button, .chip { font:inherit; color:var(--blue); background:#fff; border:2px solid var(--blue); border-radius:10px; cursor:pointer; font-weight:bold; }
+  #walk button { font-size:11px; padding:1px 7px; }
+  #walk button:disabled { color:#aabbc4; border-color:#aabbc4; cursor:default; }
+  .castrow { text-align:center; margin-bottom:7px; }
+  .castrow .why { font-size:10px; margin-top:3px; }
+  .jump:disabled, .buybtn:disabled { background:#aabbc4; border-color:#8a9aa3; box-shadow:none; cursor:default; }
+  .tabs { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin:5px 0; }
+  .chip { font-size:9.5px; padding:2px 7px; text-align:center; }
+  .chip.on { background:var(--blue); color:#fff; }
+  .chip img { display:block; width:52px; height:26px; object-fit:contain; margin:0 auto; }
+  .chip b, .chip span { display:block; }
+  .chip:has(img) { width:104px; }
+  .buybtn { font:inherit; font-size:10px; font-weight:bold; color:#fff; background:#1f9d6b; border:2px solid #126443; border-radius:8px; padding:3px 10px; cursor:pointer; }
+  #tank { position:static; display:block; width:100%; max-width:520px; height:auto; margin:4px auto; border:4px solid var(--blue); border-radius:10px; }
+  .junkcard img { width:80px; height:36px; object-fit:contain; display:block; margin:0 auto; }
+  .junkcard b { display:block; font-size:10.5px; }
+  .junkcard.unknown img { filter:brightness(0) opacity(.25); }
+  .junkcard.unknown .count { background:#b7c4cb; }
+  .fish[data-art] { cursor:pointer; }
+  .fish[data-art]:hover { border-color:var(--blue); }
+  .inspect { text-align:center; }
+  .inspect img { width:100%; height:72px; object-fit:contain; margin-top:-24px; }
+  .inspect.unknown .count { background:#b7c4cb; }
+  .inspect.unknown img { filter:brightness(0) opacity(.25); }
+  .inspect h3 { margin:2px 0; font-size:15px; color:var(--blue); }
+  .inspect p { margin:4px 0 8px; font-size:12px; line-height:17px; }
+  #body table { width:100%; border-collapse:collapse; font-size:10px; text-align:center; background:#fff; }
+  #body th, #body td { border:1.5px solid #cfe6f1; padding:3px 4px; }
+  #body tr.now { background:#fff6cf; }
+  .family { margin:8px 0 4px; font-weight:bold; color:var(--blue); text-align:center; }
+  .count { display:table; margin:1px auto 2px; padding:0 8px; border-radius:8px; background:var(--blue); color:#fff; font-weight:bold; }
+  .fish.unknown .count { background:#b7c4cb; }
+  .variant { display:table; margin:1px auto; padding:0 6px; border:1.5px dashed #8a35c9; border-radius:8px; color:#8a35c9; background:#f6effc; font-weight:bold; font-size:9px; }
+  .chance { border-top:2px solid #cfe6f1; margin-top:3px; padding-top:3px; }
+  .chance b { display:inline; }
+  .sorts { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; margin-bottom:6px; font-weight:bold; }
+  .sorts .btn { zoom:.7; }
+  .quick { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin-bottom:7px; }
+  .quick button { font:inherit; font-size:10px; font-weight:bold; color:var(--blue); background:#fff; border:2px solid var(--blue); border-radius:11px; padding:3px 9px; cursor:pointer; }
+  .quick button.clear { color:#fff; background:#e0463c; border-color:#a82d25; margin-left:12px; }
+  /* tall screens, such as a phone held upright */
+  /* no room to slide a side button out across a narrow screen, so it only nudges */
+  #stage.tall #hud .pill:hover, #stage.tall #hud .pill:focus-visible { left:calc(100% - 58px); }
+  #stage.tall #panel { left:6px; right:6px; top:8px; bottom:8px; padding-left:8px; padding-right:8px; }
+  #stage.tall .grid { grid-template-columns:repeat(3,1fr); }
+  #stage.tall .btn { min-width:100px; }
+  #stage.tall #toast { top:104px; }
+  #stage.tall #toast.off { transform:none; }   /* fade only: sliding in would cross the arrow buttons */
+  #stage.tall #hint { left:8px; right:8px; max-width:none; }
+  #stage.tall #logo { right:auto; left:calc(50% - 154px); }
+  body { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  #search { width:220px; font:inherit; font-weight:normal; color:inherit; padding:3px 10px; border:2px solid var(--blue); border-radius:12px; background:#fff; }
+  .tag { font-weight:bold; }
+  .summary { text-align:center; font-size:14px; padding-top:20px; line-height:26px; }
+
+  #splash { position:absolute; inset:0; cursor:pointer; }
+  .odds { display:flex; flex:none; }
+  .odds span { width:40px; text-align:right; }
+  #spot .row > span:first-child { min-width:0; white-space:normal; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" width="640" height="360" aria-label="LureCast fishing scene"></canvas>
+
+  <div id="title" class="hidden">
+    <img id="logo" alt="LureCast" style="position:absolute;right:4.9px;top:9px;width:308.6px;height:80px">
+    <button class="pill art" id="play" style="top:117.75px" aria-label="Play"><img data-art="play" alt=""></button>
+    <button class="pill art" id="tsettings" style="top:162.75px" aria-label="Settings"><img data-art="settings" alt=""></button>
+    <button class="pill art" id="tshop" style="top:207.75px" aria-label="Shop"><img data-art="shop" alt=""></button>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div class="card" id="coins"><span class="coin"></span><span id="money">0</span></div>
+    <div class="card" id="weather"></div>
+    <div class="card" id="walk"><button data-walk="-1" aria-label="Walk back">&#9664;</button><span id="standing"></span><button data-walk="1" aria-label="Walk out">&#9654;</button></div>
+    <div class="card" id="spot"></div>
+    <div class="card off" id="toast"></div>
+    <div class="card" id="hint"></div>
+    <button class="pill" id="hshop" style="top:66px" aria-label="Shop"><img data-art="shop" alt=""></button>
+    <button class="pill" id="hlog" style="top:108px" aria-label="Fish log"><img data-art="log" alt=""></button>
+    <button class="pill" id="hsettings" style="top:150px" aria-label="Settings"><img data-art="settings" alt=""></button>
+    <button class="pill" id="haqua" style="top:234px" aria-label="Aquarium"><img data-art="aqua" alt=""></button>
+    <button class="pill" id="hhome" style="top:192px" aria-label="Title screen"><img data-art="home" alt=""></button>
+  </div>
+
+  <div id="modal" class="hidden">
+    <div id="veil"></div>
+    <div class="card" id="panel" role="dialog" aria-labelledby="ptitle">
+      <h2 id="ptitle"></h2><button id="close" aria-label="Close">X</button>
+      <div id="body"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const ART = /*__ART__*/{};
+
+/* Sound effects: all from freesound.org under CC0 1.0 (public domain), embedded as freesound's MP3 versions.
+   cast     "Fishing Rod Cast - Swoosh" by mwchristian95           https://freesound.org/s/725426/
+   plop     "Fishing Lure Plop Water" by el_boss                   https://freesound.org/s/853279/
+   bite     "Soft-Notifications - Bell - Ding-Dong" by LegitCheese https://freesound.org/s/571513/
+   catch    "Tiny Splash" by dslrguide                             https://freesound.org/s/321490/
+   newfish  "Item Get" by Qvantor                                  https://freesound.org/s/878616/
+   perfect  "Item Sparkle" by Mr._Fritz_                           https://freesound.org/s/545238/
+   buy      "cash register chching" by disman                      https://freesound.org/s/728224/ */
+const SFX = /*__SFX__*/{};
+
+// The fish log and title buttons reuse the starter's Play button, with a new icon and word.
+const pillArt = (icon, word) => ART.play
+  .replace(/<path d="M403\.1156,135[^>]*\/>/, `<g transform="translate(388.1,135)" fill="#008fcc">${icon}</g>`)
+  .replace('>PLAY<', `>${word}<`);
+ART.log = pillArt('<path d="M-10,-6l6,4.5c2,-3.5 5,-4.5 7,-4.5c4,0 7,3.5 7,6s-3,6 -7,6c-2,0 -5,-1 -7,-4.5l-6,4.5z"/>', 'FISH LOG');
+ART.aqua = pillArt('<path d="M-11,-8h22v17h-22z M-8,-3v9h16v-9z" fill-rule="evenodd"/><circle cx="-2" cy="1.5" r="2.5"/><path d="M0,1.5l5,-3v6z"/>', 'AQUARIUM');
+ART.home = pillArt('<path d="M0,-10l10,9h-3v9h-5v-6h-4v6h-5v-9h-3z"/>', 'TITLE');
+
+/*__SEALIFE__*/
+
+// ---------- Data ----------
+const RARITY = [
+  { name:'Common',    color:'#4f6b78', weight:100 },
+  { name:'Uncommon',  color:'#2e8b3d', weight:45 },
+  { name:'Rare',      color:'#1668d6', weight:18 },
+  { name:'Epic',      color:'#8a35c9', weight:8 },
+  { name:'Legendary', color:'#d17a00', weight:3 },
+  { name:'Mythic',    color:'#d1146a', weight:1 },
+];
+// [art, name, rarity, min distance m, max distance m, min depth m, max depth m, value, size cm]
+const FISH = [
+  ['02_goldfish','Goldfish',0, 0,60, 0,6, 4,12],
+  ['19_rainbow_trout','Rainbow Trout',0, 0,110, 0,8, 6,40],
+  ['01_clownfish','Clownfish',0, 0,100, 1.5,12, 7,10],
+  ['24_flounder','Flounder',0, 0,130, 3,22, 9,35],
+  ['15_catfish','Catfish',1, 12,120, 2.5,18, 16,60],
+  ['08_betta_fish','Betta',1, 15,70, 0,4, 20,7],
+  ['13_seahorse','Seahorse',1, 22,110, 4,14, 24,15],
+  ['16_yellow_tang','Yellow Tang',0, 30,190, 2,16, 14,18],
+  ['03_blue_tang','Blue Tang',1, 38,190, 4,20, 24,25],
+  ['09_koi_fish','Koi',2, 28,90, 0,6, 45,55],
+  ['07_angelfish','Angelfish',1, 45,200, 5,22, 30,20],
+  ['10_salmon','Salmon',1, 55,999, 0,14, 34,75],
+  ['06_pufferfish','Pufferfish',2, 55,200, 8,28, 50,30],
+  ['17_moorish_idol','Moorish Idol',2, 65,210, 7,24, 58,22],
+  ['22_parrotfish','Parrotfish',1, 70,999, 8,30, 42,50],
+  ['21_mandarinfish','Mandarinfish',2, 80,210, 12,26, 70,8],
+  ['14_lionfish','Lionfish',2, 90,999, 14,36, 85,33],
+  ['20_barracuda','Barracuda',2, 105,999, 2,24, 90,110],
+  ['23_moray_eel','Moray Eel',2, 95,999, 20,48, 105,150],
+  ['25_yellowfin_tuna','Yellowfin Tuna',3, 130,999, 8,38, 170,140],
+  ['12_manta_ray','Manta Ray',3, 145,999, 22,52, 220,400],
+  ['11_swordfish','Swordfish',3, 165,999, 10,44, 250,250],
+  ['18_sunfish','Ocean Sunfish',3, 180,999, 0,20, 270,220],
+  ['05_hammerhead_shark','Hammerhead Shark',4, 190,999, 24,58, 550,350],
+  ['04_great_white_shark','Great White Shark',4, 225,999, 34,999, 900,480],
+  ['26_sardine','Sardine',0, 0,140, 0,8, 5,15],
+  ['27_shrimp','Shrimp',0, 0,90, 0.5,10, 5,8],
+  ['29_starfish','Starfish',0, 0,80, 1,12, 8,20],
+  ['28_blue_crab','Blue Crab',0, 5,100, 2,14, 12,18],
+  ['30_mackerel','Mackerel',0, 20,180, 0,12, 14,40],
+  ['31_sea_urchin','Sea Urchin',1, 25,120, 3,16, 22,10],
+  ['32_jellyfish','Jellyfish',1, 30,220, 0,18, 26,35],
+  ['33_lobster','Lobster',2, 45,160, 6,24, 65,45],
+  ['34_cod','Cod',1, 60,220, 8,34, 40,90],
+  ['35_red_snapper','Red Snapper',1, 75,230, 10,32, 48,60],
+  ['36_cuttlefish','Cuttlefish',2, 70,200, 5,22, 70,40],
+  ['37_octopus','Octopus',2, 80,220, 10,34, 90,90],
+  ['38_squid','Squid',1, 90,999, 8,40, 55,60],
+  ['39_stingray','Stingray',2, 85,220, 12,34, 85,150],
+  ['40_flying_fish','Flying Fish',2, 100,999, 0,4, 110,30],
+  ['41_grouper','Grouper',2, 100,999, 14,40, 100,130],
+  ['42_lanternfish','Lanternfish',2, 110,999, 24,60, 95,12],
+  ['43_nautilus','Nautilus',3, 120,999, 22,50, 200,25],
+  ['44_mahi_mahi','Mahi-Mahi',3, 135,999, 0,16, 190,120],
+  ['45_anglerfish','Anglerfish',3, 160,999, 32,66, 300,100],
+  ['46_blobfish','Blobfish',3, 170,999, 36,66, 330,30],
+  ['47_marlin','Marlin',3, 185,999, 6,30, 340,350],
+  ['48_oarfish','Oarfish',4, 200,999, 18,50, 700,800],
+  ['49_whale_shark','Whale Shark',4, 215,999, 4,30, 800,1200],
+  ['50_giant_squid','Giant Squid',4, 225,999, 38,66, 1000,1000],
+  ['51_boxfish','Boxfish',0, 10,130, 1,14, 13,30],
+  ['52_hermit_crab','Hermit Crab',0, 0,110, 1,14, 9,10],
+  ['54_needlefish','Needlefish',1, 35,200, 0,6, 30,60],
+  ['53_sea_snake','Sea Snake',2, 60,190, 2,16, 60,120],
+  ['55_sea_turtle','Sea Turtle',3, 75,240, 0,20, 160,100],
+  ['58_sawfish','Sawfish',3, 130,999, 10,34, 260,450],
+  ['56_coelacanth','Coelacanth',4, 170,999, 30,66, 600,170],
+  ['57_gulper_eel','Gulper Eel',3, 180,999, 36,66, 320,75],
+  ['59_narwhal','Narwhal',4, 195,999, 8,40, 750,450],
+  ['60_orca','Orca',4, 210,999, 0,30, 900,700],
+].map(a => ({ art:a[0], name:a[1], r:a[2], d0:a[3], d1:a[4], z0:a[5], z1:a[6], value:a[7], cm:a[8] }));
+
+for (const { kin, loves, ...d } of DEEP) FISH.push(d);
+// Which cycle each species loves. Anything not listed behaves the same all the time.
+const LOVES = {
+  day:['Clownfish','Blue Tang','Yellow Tang','Angelfish','Parrotfish','Moorish Idol','Yellowfin Tuna','Ocean Sunfish','Seahorse','Barracuda','Betta','Sardine','Mackerel','Cuttlefish','Flying Fish','Grouper','Mahi-Mahi','Marlin','Boxfish','Needlefish','Sea Turtle'],
+  night:['Catfish','Moray Eel','Lionfish','Flounder','Mandarinfish','Swordfish','Great White Shark','Shrimp','Jellyfish','Lobster','Octopus','Squid','Lanternfish','Nautilus','Anglerfish','Giant Squid','Hermit Crab','Sea Snake','Gulper Eel','Coelacanth'],
+  rain:['Goldfish','Rainbow Trout','Koi','Salmon','Manta Ray','Hammerhead Shark','Blue Crab','Cod','Red Snapper','Stingray','Oarfish','Whale Shark','Sawfish','Narwhal','Orca'],
+};
+for (const d of DEEP) if (d.loves) LOVES[d.loves].push(d.name);
+const CYCLES = ['day','night','rain'];
+const CYCLE_NAME = { day:'Day', night:'Night', rain:'Rain' };
+// In the cycle a species loves it is more common, comes closer and rises. Otherwise it is rarer, farther out and deeper.
+function habitat(f, loves) {
+  f.loves = loves;
+  f.at = {};
+  for (const c of CYCLES) {
+    const liked = f.loves === c, round = v => Math.round(v * 10) / 10;
+    f.at[c] = !f.loves ? { r:f.r, d0:f.d0, d1:f.d1, z0:f.z0, z1:f.z1 } : {
+      r: f.r === 5 ? 5 : Math.max(0, Math.min(4, f.r + (liked ? -1 : 1))),
+      d0: f.d0 === 0 ? 0 : liked ? Math.max(0, f.d0 - 20) : f.d0 + 12,
+      d1: f.d1 > 900 ? 999 : liked ? f.d1 : f.d1 + 12,
+      z0: f.z0 === 0 ? 0 : round(liked ? f.z0 * 0.7 : f.z0 + 3),
+      z1: f.z1 > 900 ? 999 : round(liked ? f.z1 * 0.85 : f.z1 + 3),
+    };
+  }
+  f.now = null;    // where the swimming fish is drawn; eases toward the current cycle's range
+}
+for (const f of FISH) habitat(f, CYCLES.find(c => LOVES[c].includes(f.name)) || null);
+
+// ---------- Weather and time of day ----------
+let raining = false, weatherLeft = 45 + Math.random() * 40, wet = 0;
+const isRaining = () => raining;
+const cycle = () => isRaining() ? 'rain' : night() ? 'night' : 'day';
+const weatherName = () => isRaining() ? (night() ? 'Rainy night' : 'Rainy day') : night() ? 'Night' : 'Day';
+
+const baitSpeed = v => v <= 6 ? v * 0.09 : 0.54 + (v - 6) * 0.26 / 12;
+const tierBoost = r => { const n = Math.max(0, up('bait') - 6); return r === 5 ? 1 + n * 0.05 : r === 4 ? 1 + n * 0.016 : 1; };
+const UPGRADES = {
+  dock: { name:'Dock Extension', costs:[80,400,1500,5000,14000,35000,80000,160000,260000,400000,600000,900000,1300000,1900000,2700000,3800000], values:[10,30,50,70,90,110,130,150,170,210,250,290,330,370,420,465,510],
+          text:v => `Dock reaches ${dist(v)} from shore` },
+  rod:  { name:'Rod',  costs:[40,200,800,3000,10000,28000,70000,130000,220000,350000,550000,800000,1200000,1700000,2400000], values:[10,18,28,40,52,66,82,100,125,150,175,200,225,250,275,300],
+          text:v => `Casts up to ${dist(v)} past the dock` },
+  line: { name:'Fishing Line', costs:[30,160,650,2500,8500,25000,65000,120000,200000,320000,500000,750000,1100000,1600000,2300000], values:[3,6,10,16,24,34,46,62,76,90,105,120,136,152,169,186],
+          text:v => `Lure sinks up to ${dist(v)} deep` },
+  reel: { name:'Reel', costs:[60,350,1500,6000,20000,60000,140000,280000,500000,850000,1400000,2200000,3400000], values:[1,1.25,1.55,1.9,2.3,2.8,3.4,4.2,5,5.9,6.9,8,9.1,10.2],
+          text:v => `Reels in at ${v}x speed` },
+  bait: { name:'Bait', costs:[70,400,1800,7000,22000,65000,120000,180000,260000,360000,480000,640000,840000,1100000,1400000,1800000,2300000,3000000], values:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18],
+          text:v => !v ? 'Plain worms' : v <= 6 ? `Bites ${v*9}% sooner, rare fish ${v*12}% likelier` : `Bites ${Math.round(baitSpeed(v)*100)}% sooner, Mythic fish ${(v-6)*5}% likelier` },
+  finder: { name:'Fish Finder', costs:[500,2000,7500,25000,75000,200000,500000,1200000], values:[1,1.3,1.6,2,2.5,3,3.5,4,5],
+          text:v => v > 1 ? `Fish you haven't caught are favoured ${v}x` : 'No help finding new fish' },
+  ice:  { name:'Ice Box', costs:[120,700,3000,11000,32000,90000,200000,400000,700000,1200000,2000000,3000000,4500000], values:[1,1.15,1.3,1.5,1.7,1.95,2.25,2.7,3.2,3.75,4.35,5.05,5.85,6.75],
+          text:v => `Fish sell for ${v}x` },
+};
+
+// ---------- Save ----------
+const KEY = 'lurecast.save.v1';
+const fresh = () => ({ money:0, total:0, up:{dock:0,rod:0,line:0,reel:0,bait:0,ice:0,finder:0}, log:{}, junk:{}, stand:null, aqua:{tanks:[],cur:0}, aim:{d:16,z:2}, sound:true, music:true, hints:true, units:'metric', last:Date.now() });
+let S = fresh();
+try {
+  const raw = JSON.parse(localStorage.getItem(KEY));
+  if (raw && typeof raw === 'object') {
+    S = Object.assign(fresh(), raw);
+    S.up = Object.assign(fresh().up, raw.up);
+  }
+} catch (e) { /* storage blocked or corrupt: start fresh */ }
+let wiping = false;
+function save() {
+  if (wiping) return;
+  S.last = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+}
+
+// ---------- Units (the game always works in metres and centimetres) ----------
+const imperial = () => S.units === 'imperial';
+const unit = () => imperial() ? 'ft' : 'm';
+const num = m => Math.round(imperial() ? m * 3.28084 : m);
+const dist = m => `${num(m)} ${unit()}`;
+const depth = m => `${(imperial() ? m * 3.28084 : m).toFixed(1)} ${unit()}`;
+const size = cm => imperial() ? `${Math.max(1, Math.round(cm / 2.54))} in` : `${cm} cm`;
+
+// ---------- Rules ----------
+const up = k => UPGRADES[k].values[S.up[k]];
+const seabed = d => 2.5 + Math.max(0, d) * 0.23;             // water gets deeper away from the start
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const stands = () => UPGRADES.dock.values.slice(0, S.up.dock + 1);      // every dock length you have owned
+const stand = () => S.stand == null ? up('dock') : Math.min(S.stand, up('dock'));
+function clampAim(d, z) {
+  d = clamp(d, stand() + 2, stand() + up('rod'));
+  z = clamp(z, 0.5, Math.min(up('line'), seabed(d) - 0.3));
+  return { d, z };
+}
+const zoneName = d => d < 45 ? 'Shallows' : d < 100 ? 'Reef' : d < 180 ? 'Drop-off' : d < 350 ? 'Open Ocean' : 'Abyss';
+
+// Which fish live at this spot, and how likely each one is. Farther and deeper favours rarer fish.
+// Fish you can see swimming close to the hook are 25% more likely to be the one that bites.
+const NEAR_RADIUS = 45, NEAR_BOOST = 10;       // radius in screen pixels
+function nearHook(d, z) {
+  const near = new Set();
+  if (screen !== 'game') return near;
+  FISH.forEach((f, i) => { const s = swimmer(f, i); if (s && Math.hypot(Math.max(0, Math.abs(s.x - X(d)) - s.w / 2), Math.max(0, Math.abs(s.y - Z(z)) - s.h / 2)) <= NEAR_RADIUS) near.add(f); });
+  return near;
+}
+// Luck favours rarer fish, but levels off below the point where a rarer fish would be likelier than a commoner one.
+const LUCK_MAX = 2.2, PERFECT_LUCK = 0.6;
+const luckOf = raw => 1 + (LUCK_MAX - 1) * (1 - Math.exp(-(raw - 1) / (LUCK_MAX - 1)));
+function odds(d, z, bonus = 0, c = cycle(), near = nearHook(d, z)) {
+  let list = FISH.filter(f => { const a = f.at[c]; return d >= a.d0 && d <= a.d1 && z >= a.z0 && z <= a.z1; });
+  if (!list.length) list = [FISH[0]];
+  const reach = clamp(d / 270, 0, 1) * 0.6 + clamp(z / 60, 0, 1) * 0.4;
+  const luck = luckOf(1 + reach * 0.9 + Math.min(6, up('bait')) * 0.12 + bonus);
+  const weights = list.map(f => RARITY[f.at[c].r].weight * Math.pow(luck, f.at[c].r) * tierBoost(f.at[c].r) * (near.has(f) ? NEAR_BOOST : 1) * (S.log[f.art] ? 1 : up('finder')));
+  const sum = weights.reduce((a,b) => a + b, 0);
+  return list.map((f,i) => ({ f, r: f.at[c].r, near: near.has(f), p: weights[i] / sum })).sort((a,b) => b.p - a.p);
+}
+function roll(d, z, bonus, mult = 1, c = cycle(), near) {
+  const trash = junkShare(d, z, bonus > 0), treasure = treasureShare(d, z, bonus > 0), draw = Math.random();
+  if (draw < trash + treasure) {
+    const good = draw >= trash, j = good ? pickTreasure() : JUNK[Math.floor(Math.random() * JUNK.length)];
+    // `junk` marks anything that isn't a fish; treasure grows in value farther out, like fish do
+    return { junk:true, good, f:j, r:0, art:j.art, name:j.name, cm:j.cm, value: Math.max(1, Math.round(j.value * (good ? 1 + d / 300 : 1) * up('ice') * mult)) };
+  }
+  let x = Math.random(), pick, r;
+  for (const o of odds(d, z, bonus, c, near)) { pick = o.f; r = o.r; if ((x -= o.p) <= 0) break; }
+  const size = 0.7 + Math.random() * 0.7;
+  const value = Math.max(1, Math.round(pick.value * size * (1 + d / 300) * up('ice') * mult));
+  return { f:pick, r, art:pick.art, name:pick.name, cm: Math.max(1, Math.round(pick.cm * size)), value };
+}
+function bank(c) {
+  S.money += c.value; S.total += c.value;
+  if (c.junk) { (S.junk ||= {})[c.art] = (S.junk[c.art] || 0) + 1; return false; }   // trash isn't a species
+  const e = S.log[c.f.art] || (S.log[c.f.art] = { n:0, best:0 });
+  const isNew = e.n === 0;
+  e.n++; e.best = Math.max(e.best, c.cm);
+  return isNew;
+}
+const biteTime = () => 5.5 * (1 - baitSpeed(up('bait')));
+const sinkTime = z => 0.25 + Math.min(z, 62) / 30 + Math.max(0, z - 62) / 120;
+const reelTime = (d, z) => (0.7 + (d - stand()) / 40 + z / 22) / up('reel');
+const cycleTime = (d, z) => 0.7 + sinkTime(z) + biteTime() + 0.9 + reelTime(d, z);
+
+// Catches made while the game was closed: capped at 4 hours and paid at half value.
+function idleGains(seconds) {
+  const aim = clampAim(S.aim.d, S.aim.z);
+  const n = Math.floor(Math.min(seconds, 4*3600) / cycleTime(aim.d, aim.z));
+  let money = 0, fresh_ = 0;
+  for (let i = 0; i < n; i++) {
+    // time passed while away, so catches are spread across all the cycles
+    const x = Math.random();
+    const when = x < 0.25 ? 'rain' : x > 0.62 ? 'night' : 'day';
+    const c = roll(aim.d, aim.z, 0, 0.5, when, new Set());   // nobody watching, so no nearby-fish boost
+    if (bank(c)) fresh_++;
+    money += c.value;
+  }
+  return { n, money, found:fresh_ };
+}
+
+// ---------- Sound ----------
+const LOUDNESS = { cast:.2, plop:.3, bite:.35, catch:.3, newfish:.35, perfect:.3, buy:.3 };   // peak level of each
+let ac = null;
+const sounds = {}, lastPlayed = {};
+function loadSounds() {
+  for (const [name, b64] of Object.entries(SFX)) {
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    ac.decodeAudioData(bytes.buffer, buffer => {
+      const data = buffer.getChannelData(0);
+      let peak = 0.001;
+      for (const v of data) peak = Math.max(peak, Math.abs(v));
+      const start = data.findIndex(v => Math.abs(v) > peak * 0.04);       // skip leading silence
+      sounds[name] = { buffer, start: Math.max(0, start) / buffer.sampleRate, gain: LOUDNESS[name] / peak };
+    }, () => console.warn('Could not decode sound: ' + name));
+  }
+}
+function play(name, delay = 0) {
+  const s = sounds[name];
+  if (!S.sound || !s || document.hidden) return;
+  const t = ac.currentTime + delay;
+  if (t - (lastPlayed[name] ?? -1) < 0.25) return;                        // no pile-ups after a stall
+  lastPlayed[name] = t;
+  const src = ac.createBufferSource(), g = ac.createGain();
+  src.buffer = s.buffer; g.gain.value = s.gain;
+  src.connect(g).connect(ac.destination); src.start(t, s.start);
+}
+function unlockAudio() {
+  try {
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); loadSounds(); }
+    if (ac.state === 'suspended') ac.resume();
+  } catch (e) {}
+}
+addEventListener('pointerdown', unlockAudio);
+addEventListener('click', unlockAudio);
+
+// ---------- Music ----------
+// Each song has a Day, Night and Rainy version. All three play together and only the one matching the sky is heard.
+const SONGS = [1, 2, 3], MUSIC_VOLUME = 0.4;
+const QUIET_MIN = 45, QUIET_MAX = 90;          // seconds of silence between songs
+let quietLeft = 5;                             // the first song starts shortly after you begin fishing
+// The songs are stored in this file and unpacked the first time each one plays.
+const MUSIC = /*__MUSIC__*/{};
+const trackUrls = {};
+function trackUrl(n, c) {
+  const key = `LureCast__${n}_${{ day:'Day', night:'Night', rain:'Rainy' }[c]}`;
+  return trackUrls[key] ||= URL.createObjectURL(new Blob([Uint8Array.from(atob(MUSIC[key]), ch => ch.charCodeAt(0))], { type:'audio/mpeg' }));
+}
+// iPhones ignore an audio element's volume, so there the versions switch with mute instead of crossfading.
+const canFade = (() => { const a = new Audio(); a.volume = 0.5; return a.volume === 0.5; })();
+let song = null, lastSong = 0, musicBlocked = false, musicMissing = false, driftClock = 0;
+function startTracks() {
+  for (const a of Object.values(song.tracks)) if (!a.ended) a.play().catch(e => { if (e.name === 'NotAllowedError') musicBlocked = true; });
+}
+function nextSong() {
+  if (song) for (const a of Object.values(song.tracks)) a.pause();
+  let n;
+  do n = SONGS[Math.floor(Math.random() * SONGS.length)]; while (n === lastSong);
+  lastSong = n;
+  const now = cycle(), tracks = {};
+  for (const c of CYCLES) {
+    const a = tracks[c] = new Audio(trackUrl(n, c));
+    a.preload = 'auto';
+    a.level = 0; a.volume = 0;                      // fades in
+    a.muted = c !== now;
+    a.addEventListener('error', () => { musicMissing = true; console.warn('Could not play song ' + n); });
+  }
+  song = { n, tracks };
+  startTracks();
+}
+function updateMusic(dt) {
+  if (!S.music || screen !== 'game' || musicMissing) {
+    if (song) for (const a of Object.values(song.tracks)) if (!a.paused) a.pause();
+    return;
+  }
+  if (!song) { if ((quietLeft -= dt) <= 0) nextSong(); return; }
+  const active = cycle(), lead = song.tracks[active], all = Object.values(song.tracks);
+  if (all.every(a => a.ended)) {                                  // nothing is ever cut short
+    song = null; quietLeft = QUIET_MIN + Math.random() * (QUIET_MAX - QUIET_MIN);
+    return;
+  }
+  if (musicBlocked) return;
+  if (all.some(a => a.paused && !a.ended)) startTracks();
+  for (const c of CYCLES) {                                       // one-second crossfade when the sky changes
+    const a = song.tracks[c], target = c === active ? MUSIC_VOLUME : 0, most = dt * MUSIC_VOLUME;
+    a.level = clamp(a.level + clamp(target - a.level, -most, most), 0, 1);
+    a.volume = a.level;
+    a.muted = canFade ? a.level < 0.001 : c !== active;
+  }
+  if ((driftClock += dt) > 1) {                                   // keep the muted versions in step
+    driftClock = 0;
+    for (const a of Object.values(song.tracks))
+      if (a !== lead && a.muted && !a.ended && !lead.ended && a.readyState > 1 && lead.currentTime < a.duration && Math.abs(a.currentTime - lead.currentTime) > 0.12) a.currentTime = lead.currentTime;
+  }
+}
+function retryMusic() { if (musicBlocked && song && S.music) { musicBlocked = false; startTracks(); } }
+addEventListener('pointerdown', retryMusic);
+addEventListener('click', retryMusic);
+
+/*__VARIANTS__*/
+
+// ---------- Sea floor trash ----------
+// A hook resting on the bottom sometimes drags up junk, or something worth having, instead of a fish.
+const JUNK_CHANCE = 0.3, JUNK_CHANCE_PERFECT = 0.15, FLOOR_REACH = 1;   // metres above the bed that still count
+const TREASURE_CHANCE = 0.15, TREASURE_CHANCE_PERFECT = 0.25;
+const onFloor = (d, z) => z >= seabed(d) - FLOOR_REACH;
+const junkShare = (d, z, perfect) => !onFloor(d, z) ? 0 : perfect ? JUNK_CHANCE_PERFECT : JUNK_CHANCE;
+const JUNK = [
+  { art:'junk_boot',    name:'Old Boot',       value:2, cm:30 },
+  { art:'junk_rock',    name:'Rock',           value:1, cm:20 },
+  { art:'junk_can',     name:'Tin Can',        value:2, cm:12 },
+  { art:'junk_bottle',  name:'Plastic Bottle', value:2, cm:30 },
+  { art:'junk_weed',    name:'Seaweed Clump',  value:1, cm:40 },
+  { art:'junk_tyre',    name:'Old Tyre',       value:3, cm:65 },
+];
+// Good finds: the higher the weight, the more often it turns up among them.
+const TREASURE = [
+  { art:'find_clam',    name:'Clam',           value:15,  cm:10, weight:40 },
+  { art:'find_dollar',  name:'Sand Dollar',    value:12,  cm:8,  weight:30 },
+  { art:'find_conch',   name:'Conch Shell',    value:30,  cm:22, weight:18 },
+  { art:'find_oyster',  name:'Pearl Oyster',   value:90,  cm:14, weight:9,  box:'120 100', svg:
+    '<path d="M10 56Q18 8 62 10Q108 16 110 56Z" fill="#8f9bab" stroke="#4a5565" stroke-width="5" stroke-linejoin="round"/><path d="M10 62H110Q100 92 60 92Q20 92 10 62Z" fill="#a9b4c2" stroke="#4a5565" stroke-width="5" stroke-linejoin="round"/><circle cx="60" cy="56" r="15" fill="#fdfbff" stroke="#b9a9d6" stroke-width="4"/>' },
+  { art:'find_chest',   name:'Treasure Chest', value:400, cm:60, weight:3,  box:'120 100', svg:
+    '<path d="M14 46Q14 12 60 12Q106 12 106 46Z" fill="#a8672f" stroke="#54300f" stroke-width="5"/><path d="M14 46H106V88H14Z" fill="#8a5224" stroke="#54300f" stroke-width="5"/><path d="M36 15V88M84 15V88M14 46H106" stroke="#f2c230" stroke-width="7" fill="none"/><path d="M50 40H70V62H50Z" fill="#ffd84d" stroke="#8a6a00" stroke-width="4"/>' },
+];
+drawFinds([...JUNK, ...TREASURE]);
+const treasureShare = (d, z, perfect) => !onFloor(d, z) ? 0 : perfect ? TREASURE_CHANCE_PERFECT : TREASURE_CHANCE;
+const fishShare = (d, z, perfect) => 1 - junkShare(d, z, perfect) - treasureShare(d, z, perfect);
+function pickTreasure() {
+  let x = Math.random() * TREASURE.reduce((s, j) => s + j.weight, 0);
+  return TREASURE.find(j => (x -= j.weight) <= 0) || TREASURE[0];
+}
+const JUNK_TAG = { name:'Trash', color:'#7a6a55' }, TREASURE_TAG = { name:'Treasure', color:'#b07d00' };
+
+// ---------- Images ----------
+const uri = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+const IMG = {};
+for (const [k, svg] of Object.entries(ART)) { const i = new Image(); i.src = uri(svg); IMG[k] = i; }
+
+// ---------- DOM ----------
+const $ = id => document.getElementById(id);
+const stage = $('stage'), canvas = $('view'), ctx = canvas.getContext('2d');
+let W = 640, H = 360, SURF = 150, BOTTOM = 344, DOCK_END = 230, FAR_END = 560;
+function fit() {
+  const shape = innerWidth / innerHeight || 16 / 9, tall = shape < 0.8;
+  if (tall) { W = 380; H = Math.round(W / shape); }
+  else { H = 360; W = Math.round(H * shape); if (W < 600) { W = 600; H = Math.round(W / shape); } }
+  SURF = tall ? Math.max(190, Math.round(H * 0.38)) : Math.round(H * 150 / 360);
+  BOTTOM = tall ? H - 180 : H - 16;
+  DOCK_END = Math.round(W * 230 / 640); FAR_END = W - 80;
+  const s = innerWidth / W || 1;
+  stage.classList.toggle('tall', tall);
+  stage.style.width = canvas.style.width = W + 'px';
+  stage.style.height = canvas.style.height = H + 'px';
+  stage.style.transform = `translate(-50%,-50%) scale(${s})`;
+  const res = Math.min(4, s * (window.devicePixelRatio || 1));
+  canvas.width = Math.round(W * res); canvas.height = Math.round(H * res);
+  ctx.setTransform(res, 0, 0, res, 0, 0);
+}
+addEventListener('resize', fit); fit();
+$('logo').src = uri(ART.title);
+document.querySelectorAll('[data-art]').forEach(i => i.src = uri(ART[i.dataset.art]));
+
+/*__AQUARIUM__*/
+let screen = 'splash', panel = null, T = 0, splashT = 0, fade = 0, toastT = 0;
+const money = n => Math.floor(n).toLocaleString('en-US');
+
+function show(name) {
+  screen = name; fade = 1;
+  $('title').classList.toggle('hidden', name !== 'title');
+  $('hud').classList.toggle('hidden', name !== 'game');
+  closePanel();
+  if (name === 'game') { view = targetView(); hud(); spotHTML(); hintHTML(); }
+  save();
+}
+
+// ---------- Panels ----------
+function openPanel(name) {
+  if (name === 'log') { logCycle = cycle(); inspecting = null; }
+  panel = name; $('modal').classList.remove('hidden');
+  $('ptitle').textContent = { shop:'SHOP', log:'FISH LOG', settings:'SETTINGS', away:'WELCOME BACK', aqua:'AQUARIUM' }[name];
+  renderPanel(); $('body').scrollTop = 0;
+}
+function closePanel() { panel = null; $('modal').classList.add('hidden'); }
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) closePanel(); });
+let away = null, confirmReset = false, logCycle = 'day', logSort = 'default';
+let inspecting = null, listScroll = 0;           // the fish open up close, and where the list was left
+// The same close-up for something dragged off the sea floor.
+function findHTML(j) {
+  const good = TREASURE.includes(j), tag = good ? TREASURE_TAG : JUNK_TAG, n = S.junk?.[j.art] || 0;
+  const part = good ? j.weight / TREASURE.reduce((s, o) => s + o.weight, 0) : 1 / JUNK.length;   // its share among its own kind
+  const share = good ? treasureShare : junkShare, floor = seabed(line.aim.d) - FLOOR_REACH;
+  const chance = perfect => percent((good ? perfect ? TREASURE_CHANCE_PERFECT : TREASURE_CHANCE : perfect ? JUNK_CHANCE_PERFECT : JUNK_CHANCE) * part);
+  return `<button class="btn" data-set="back">BACK</button>
+    <div class="inspect ${n ? '' : 'unknown'}"><img src="${uri(ART[j.art])}" alt=""><h3>${n ? j.name : '???'}</h3>
+      <div class="tag" style="color:${tag.color}">${tag.name}</div><div class="count">Found: ${money(n)}</div>
+      <p>Usual size: <b>${size(j.cm)}</b> &middot; Worth about <b>${money(Math.round(j.value * up('ice')))}</b> coins${good ? ', more farther out' : ''}<br>
+      Only comes up when your hook is within ${depth(FLOOR_REACH)} of the sea floor.</p></div>
+    <div class="castrow">${floorSpot() ? '<button class="jump" data-cast="floor">Cast to the sea floor</button>' : '<button class="jump" disabled>Cast to the sea floor</button><div class="why">You need a longer fishing line.</div>'}</div>
+    <table><tr><th></th><th>Auto</th><th>Perfect</th></tr>
+      <tr><th>On the sea floor</th><td>${chance(false)}</td><td>${chance(true)}</td></tr>
+      <tr class="now"><th>At your spot now</th><td>${percent(share(line.aim.d, line.aim.z) * part)}</td><td>${percent(share(line.aim.d, line.aim.z, true) * part)}</td></tr></table>
+    <p style="text-align:center;font-size:11px">${onFloor(line.aim.d, line.aim.z) ? 'Your hook is on the sea floor.' : floor > up('line') ? 'Your line is too short to reach the floor here.' : 'Click or tap the sand to put your hook on the floor.'}</p>`;
+}
+function inspectHTML(f) {
+  if (TREASURE.includes(f) || JUNK.includes(f)) return findHTML(f);
+  const e = S.log[f.art], name = g => S.log[g.art] ? g.name : '???';
+  const original = f.base || f, family = FISH.filter(g => g === original || g.base === original).filter(g => g !== f);
+  const rows = CYCLES.map(c => {
+    const a = f.at[c], chances = logChances(c), best = bestSpot(f, c);
+    return `<tr class="${c === cycle() ? 'now' : ''}"><th>${CYCLE_NAME[c]}</th><td style="color:${RARITY[a.r].color}"><b>${RARITY[a.r].name}</b></td>
+      <td>${num(a.d0)}${a.d1 > 900 ? '+' : '-' + num(a.d1)} ${unit()}</td><td>${num(a.z0)}${a.z1 > 900 ? '+' : '-' + num(a.z1)} ${unit()}</td>
+      <td>${percent(chances.here.get(f))}</td><td>${best ? `${percent(best.p)} at ${dist(best.d)}, ${depth(best.z)}` : 'Out of reach'}</td></tr>`;
+  }).join('');
+  return `<button class="btn" data-set="back">BACK</button>
+    <div class="inspect ${e ? '' : 'unknown'}"><img src="${IMG[f.art].src}" alt=""><h3>${name(f)}</h3>
+      ${f.base ? `<div class="variant">Variant of ${originalName(f)}</div>` : ''}<div class="count">Caught: ${money(e ? e.n : 0)}</div>
+      <p>${e ? `Your biggest: <b>${size(e.best)}</b> &middot; ` : ''}Usual size: <b>${size(f.cm)}</b><br>${f.loves ? 'Loves ' + CYCLE_NAME[f.loves].toLowerCase() : 'Bites at any time'} &middot; Usually worth about <b>${money(Math.round(f.value * up('ice')))}</b> coins, more farther out</p></div>
+    <div class="castrow">${castButton(f)}</div>
+    <table><tr><th>Sky</th><th>Rarity</th><th>Distance</th><th>Depth</th><th>Here</th><th>Best spot</th></tr>${rows}</table>
+    ${family.length ? `<div class="family">${f.base ? 'Related fish' : 'Variants'}</div><div class="grid">${family.map(g => `<div class="fish ${S.log[g.art] ? '' : 'unknown'}" data-art="${g.art}"><img src="${IMG[g.art].src}" alt=""><b>${name(g)}</b></div>`).join('')}</div>` : ''}`;
+}
+const SORTS = { default:'Default', rarity:'Rarity', depth:'Depth', distance:'Distance' };
+const percent = p => !p ? '0%' : p < .01 ? '<1%' : Math.round(p * 100) + '%';
+// Each fish's chance of being the next automatic catch: at the current spot, and at the best spot you can cast to.
+function logChances(c) {
+  const spot = line.aim, near = c === cycle() ? nearHook(spot.d, spot.z) : new Set();
+  const here = new Map(odds(spot.d, spot.z, 0, c, near).map(o => [o.f, o.p * fishShare(spot.d, spot.z)])), best = new Map();
+  const near0 = new Set(), far = up('dock') + up('rod');
+  for (let i = 0; i <= 40; i++) for (let j = 0; j <= 30; j++) {
+    const d = 12 + (far - 12) * Math.pow(i / 40, 1.4), z = Math.min(0.5 + (up('line') - 0.5) * Math.pow(j / 30, 1.6), seabed(d) - 0.3);
+    if (standFor(d) === null) continue;
+    const a = { d, z };
+    const share = fishShare(a.d, a.z);
+    for (const o of odds(a.d, a.z, 0, c, near0)) if (!best.has(o.f) || o.p * share > best.get(o.f).p) best.set(o.f, { p:o.p * share, d:a.d, z:a.z });
+  }
+  for (const f of FISH) if (!best.has(f)) { const b = bestSpot(f, c); if (b) best.set(f, b); }   // narrow ranges can slip between the grid points
+  return { here, best };
+}
+// Where to stand to cast a given distance, staying as far out as possible. Null if no spot on your dock works.
+const standFor = d => stands().reverse().find(s => d >= s + 2 && d <= s + up('rod')) ?? null;
+// The single best place to cast for one fish in one kind of weather, or null if your gear can't reach it.
+function bestSpot(f, c) {
+  const a = f.at[c], d0 = Math.max(a.d0, 12), d1 = Math.min(a.d1, up('dock') + up('rod'));
+  const z0 = Math.max(a.z0, 0.5), z1 = Math.min(a.z1, up('line'));
+  if (d0 > d1 || z0 > z1) return null;
+  let best = null;
+  const none = new Set();
+  for (let i = 0; i <= 30; i++) {
+    const d = d0 + (d1 - d0) * i / 30, deepest = Math.min(z1, seabed(d) - 0.3);
+    if (deepest < z0 || standFor(d) === null) continue;
+    for (let j = 0; j <= 16; j++) {
+      const z = z0 + (deepest - z0) * j / 16, o = odds(d, z, 0, c, none).find(x => x.f === f);
+      const p = o ? o.p * fishShare(d, z) : 0;
+      if (p > 0 && (!best || p > best.p)) best = { p, d, z };
+    }
+  }
+  return best;
+}
+// The nearest spot to your current cast where the hook can rest on the sea floor.
+function floorSpot() {
+  const spots = [];
+  for (let d = 12; d <= up('dock') + up('rod'); d += 2) if (seabed(d) - 0.3 <= up('line') && standFor(d) !== null) spots.push(d);
+  if (!spots.length) return null;
+  const d = spots.reduce((x, y) => Math.abs(y - line.aim.d) < Math.abs(x - line.aim.d) ? y : x);
+  return { d, z: seabed(d) - 0.3 };
+}
+function castTo(spot) {
+  standAt(standFor(spot.d)); S.aim = { d:spot.d, z:spot.z }; hover = null; inspecting = null;
+  closePanel(); recast(); save(); hud(); spotHTML();
+}
+// The button on a close-up, greyed out with the reason when the fish can't be caught right now.
+function castButton(f) {
+  const c = cycle(), spot = bestSpot(f, c);
+  if (spot) return `<button class="jump" data-cast="${f.art}">Cast to best spot &middot; ${percent(spot.p)}</button><div class="why">Stand ${dist(standFor(spot.d))} out and cast to ${dist(spot.d)}, ${depth(spot.z)} deep (${CYCLE_NAME[c].toLowerCase()} now)</div>`;
+  const other = CYCLES.filter(o => o !== c && bestSpot(f, o));
+  const a = f.at[c], why = other.length ? `You can only reach it in ${other.map(o => CYCLE_NAME[o].toLowerCase()).join(' or ')}.`
+    : a.d0 > up('dock') + up('rod') ? 'You need a longer dock or rod.' : a.z0 > up('line') ? 'You need a longer fishing line.' : 'Your gear cannot reach it yet.';
+  return `<button class="jump" disabled>Cast to best spot</button><div class="why">${why}</div>`;
+}
+// ---------- Fish log search ----------
+let logSearch = '';
+const QUICK = { Rare:'rare', Epic:'epic', Legendary:'legendary', Mythic:'mythic', Day:'loves day', Night:'loves night', Rain:'loves rain', Caught:'caught', Uncaught:'uncaught', Reachable:'reachable', Variants:'variant' };
+// Words a card can be found by. A fish you haven't caught can't be found by its name.
+const originalName = f => S.log[f.base.art] ? f.base.name : '???';
+function keywords(f, a, e, best) {
+  const zones = [a.d0 < 45 && 'shallows', a.d0 < 100 && a.d1 >= 45 && 'reef', a.d0 < 180 && a.d1 >= 100 && 'drop-off dropoff', a.d1 >= 180 && a.d0 < 350 && 'open ocean', a.d1 >= 350 && 'abyss'];
+  return [e ? f.name : 'unknown', f.base ? 'variant ' + (S.log[f.base.art] ? f.base.name : '') : 'original', RARITY[a.r].name, f.loves ? 'loves ' + CYCLE_NAME[f.loves] + ' ' + f.loves : 'any time',
+    e ? 'caught' : 'uncaught missing', best ? 'reachable' : 'unreachable', ...zones].filter(Boolean).join(' ').toLowerCase();
+}
+// Every word typed has to start one of the card's words, so "common" doesn't also find "uncommon".
+function filterLog() {
+  const terms = logSearch.toLowerCase().split(/\s+/).filter(Boolean);
+  let shown = 0;
+  for (const card of $('body').querySelectorAll('.fish')) {
+    const hit = terms.every(term => (' ' + card.dataset.words.replace(/-/g, ' ') + ' ' + card.dataset.words).includes(' ' + term));
+    card.style.display = hit ? '' : 'none';
+    if (hit) shown++;
+  }
+  $('matches').textContent = !terms.length ? '' : shown ? shown + ' found' : 'No fish match';
+}
+function renderPanel() {
+  const body = $('body'), top = body.scrollTop, box = $('search'), typing = box && document.activeElement === box, caret = typing ? box.selectionStart : 0;
+  if (panel === 'shop') {
+    body.innerHTML = `<div style="text-align:center;font-weight:bold"><span class="coin" style="vertical-align:-3px"></span> ${money(S.money)}</div>` +
+      Object.entries(UPGRADES).map(([k,u]) => {
+        const lv = S.up[k], max = lv >= u.costs.length, cost = u.costs[lv];
+        return `<div class="item"><div class="info"><b>${u.name}</b><span class="pips">${u.costs.map((_,i) => `<i class="${i<lv?'on':''}"></i>`).join('')}</span><br>
+          ${u.text(u.values[lv])}${max ? '' : ` &rarr; <span style="color:var(--blue)">${u.text(u.values[lv+1])}</span>`}</div>
+          <button class="btn ${max ? '' : 'buy'}" data-buy="${k}" ${max || S.money < cost ? 'disabled' : ''}>${max ? 'MAXED' : `<span class="coin"></span>${money(cost)}`}</button></div>`;
+      }).join('');
+  } else if (panel === 'log' && inspecting) {
+    body.innerHTML = inspectHTML(inspecting);
+  } else if (panel === 'log') {
+    const found = FISH.filter(f => S.log[f.art]).length, chances = logChances(logCycle);
+    body.innerHTML = `<div style="text-align:center;margin-bottom:6px"><b>${found} / ${FISH.length}</b> species found &middot; <b>${money(FISH.reduce((n, f) => n + (S.log[f.art]?.n || 0), 0))}</b> fish caught in total</div><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-bottom:7px">${CYCLES.map(c => `<button class="btn" data-set="log-${c}" ${c === logCycle ? 'disabled' : ''}>${CYCLE_NAME[c]}</button>`).join('')}</div><div class="sorts">Search <input id="search" type="text" autocomplete="off" spellcheck="false" placeholder="name, rare, night, variant..."><span id="matches"></span></div><div class="quick">${Object.entries(QUICK).map(([n, q]) => `<button data-set="find-${q}">${n}</button>`).join('')}<button class="clear" data-set="find-">&#10005; Clear</button></div><div class="sorts"><button class="jump" data-set="jump">&#9660; Treasure &amp; trash</button></div><div class="sorts">Sort by ${Object.entries(SORTS).map(([k, n]) => `<button class="btn" data-set="sort-${k}" ${k === logSort ? 'disabled' : ''}>${n}</button>`).join('')}</div><div style="text-align:center;font-size:10px;margin-bottom:7px">Catch chances are for an automatic catch. Best spot is the best you can cast to now, without the nearby boost.</div><div class="grid">` +
+      [...FISH].sort((x, y) => {
+        const a = x.at[logCycle], b = y.at[logCycle];
+        return logSort === 'rarity' ? a.r - b.r : logSort === 'depth' ? a.z0 - b.z0 || a.z1 - b.z1 : logSort === 'distance' ? a.d0 - b.d0 || a.d1 - b.d1 : 0;
+      }).map(f => {
+        const best = chances.best.get(f);
+        const e = S.log[f.art], a = f.at[logCycle];
+        const where = `${num(a.d0)}${a.d1 > 900 ? '+' : '-' + num(a.d1)} ${unit()} out<br>${num(a.z0)}${a.z1 > 900 ? '+' : '-' + num(a.z1)} ${unit()} deep`;
+        return `<div class="fish ${e?'':'unknown'}" data-art="${f.art}" data-words="${keywords(f, a, e, best)}"><img src="${IMG[f.art].src}" alt=""><b>${e ? f.name : '???'}</b>${f.base ? `<div class="variant">Variant of ${originalName(f)}</div>` : ''}<div class="count">Caught: ${money(e ? e.n : 0)}</div>
+          <span class="tag" style="color:${RARITY[a.r].color}">${RARITY[a.r].name}</span><br>${where}<br>${f.loves ? 'Loves ' + CYCLE_NAME[f.loves].toLowerCase() : 'Any time'}<br>About ${size(f.cm)}<br>${e ? `Best ${size(e.best)}` : 'Not caught yet'}<div class="chance">Chance here: <b>${percent(chances.here.get(f))}</b><br>${best ? `Best spot: <b>${percent(best.p)}</b><br>${dist(best.d)} out, ${depth(best.z)} deep` : 'Out of reach'}</div></div>`;
+      }).join('') + '</div>' +
+      [['Treasure', TREASURE], ['Trash', JUNK]].map(([title, items]) => `<div class="family" id="finds-${title}">${title} from the sea floor</div><div class="grid">${items.map(j => { const n = S.junk?.[j.art] || 0; return `<div class="junkcard ${n ? '' : 'unknown'}" data-art="${j.art}"><img src="${uri(ART[j.art])}" alt=""><b>${n ? j.name : '???'}</b><div class="count">Found: ${money(n)}</div></div>`; }).join('')}</div>`).join('') +
+      '<div class="sorts" style="margin-top:10px"><button class="jump" data-set="top">&#9650; Back to top</button></div>';
+  } else if (panel === 'aqua') {
+    body.innerHTML = aquariumHTML();
+    drawTank();
+  } else if (panel === 'settings') {
+    body.innerHTML = `
+      <div class="item"><div class="info"><b>Music</b>${musicMissing ? '<br>Music can\u2019t play on this browser.' : ''}</div><button class="btn" data-set="music">${S.music ? 'ON' : 'OFF'}</button></div>
+      <div class="item"><div class="info"><b>Sound effects</b></div><button class="btn" data-set="sound">${S.sound ? 'ON' : 'OFF'}</button></div>
+      <div class="item"><div class="info"><b>Hints bar</b></div><button class="btn" data-set="hints">${S.hints ? 'ON' : 'OFF'}</button></div>
+      <div class="item"><div class="info"><b>Measurements</b><br>${imperial() ? 'Feet and inches' : 'Metres and centimetres'}</div><button class="btn" data-set="units">${S.units.toUpperCase()}</button></div>
+      <div class="item"><div class="info"><b>Reset progress</b><br>Erases coins, upgrades and the fish log</div><button class="btn" data-set="reset">${confirmReset ? 'CONFIRM ERASE' : 'RESET'}</button></div>
+      <p style="text-align:center">Click or tap the water to choose your spot. Click or tap on a <b>!</b> for a perfect hook:<br>double value and better odds. Lifetime earnings: <b>${money(S.total)}</b></p>`;
+  } else if (panel === 'away') {
+    body.innerHTML = `<div class="summary">Your line kept fishing while you were away.<br><b>${money(away.n)}</b> catches &middot; <b>${money(away.money)}</b> coins${away.found ? `<br><b>${away.found}</b> new species in your log` : ''}<br><br><button class="btn" data-set="ok">COLLECT</button></div>`;
+  }
+  if (panel === 'log' && !inspecting) {
+    const input = $('search');
+    input.value = logSearch;
+    input.addEventListener('input', () => { logSearch = input.value; filterLog(); body.scrollTop = 0; });
+    filterLog();
+    if (typing) { input.focus(); input.setSelectionRange(caret, caret); }
+  }
+  body.scrollTop = top;
+}
+$('body').addEventListener('click', e => {
+  const card = e.target.closest('[data-art]');
+  if (card && panel === 'log') {
+    if (!inspecting) listScroll = $('body').scrollTop;
+    inspecting = [...FISH, ...TREASURE, ...JUNK].find(f => f.art === card.dataset.art); renderPanel(); $('body').scrollTop = 0; return;
+  }
+  const b = e.target.closest('button'); if (!b) return;
+  const k = b.dataset.buy, act = b.dataset.set;
+  if (panel === 'aqua') { if (aquariumClick(b)) { save(); renderPanel(); hud(); } return; }
+  if (b.dataset.cast) { const to = b.dataset.cast === 'floor' ? floorSpot() : bestSpot(inspecting, cycle()); if (to) castTo(to); else renderPanel(); return; }
+  if (k) {
+    const cost = UPGRADES[k].costs[S.up[k]];
+    if (cost === undefined || S.money < cost) return;
+    const before = clampAim(S.aim.d, S.aim.z);
+    S.money -= cost; S.up[k]++;
+    if (k === 'dock' && S.stand == null) S.aim = { d: before.d + up('dock') - UPGRADES.dock.values[S.up.dock - 1], z: before.z };   // keep the same cast length
+    S.aim = clampAim(S.aim.d, S.aim.z);
+    if (k === 'dock' || k === 'rod' || k === 'line') recast();
+    play('buy');
+  } else if (act === 'sound') S.sound = !S.sound;
+  else if (act === 'hints') { S.hints = !S.hints; hintHTML(); }
+  else if (act === 'music') S.music = !S.music;
+  else if (act && act.startsWith('sort-')) { logSort = act.slice(5); renderPanel(); $('body').scrollTop = 0; return; }
+  else if (act && act.startsWith('find-')) { const q = act.slice(5); logSearch = logSearch === q ? '' : q; $('search').value = logSearch; filterLog(); return; }
+  else if (act && act.startsWith('log-')) { logCycle = act.slice(4); renderPanel(); return; }
+  else if (act === 'units') S.units = imperial() ? 'metric' : 'imperial';
+  else if (act === 'reset') {
+    if (!confirmReset) { confirmReset = true; renderPanel(); return; }
+    wiping = true; try { localStorage.removeItem(KEY); } catch (err) {}
+    const { sound, music, hints, units } = S; S = Object.assign(fresh(), { sound, music, hints, units }); wiping = false;
+    confirmReset = false; caught = null; recast(); save(); show('title'); return;
+  } else if (act === 'ok') { closePanel(); return; }
+  else if (act === 'jump') {   // the window may be scaled, so convert screen pixels back to its own
+    const body = $('body'), box = body.getBoundingClientRect();
+    body.scrollTop += ($('finds-Treasure').getBoundingClientRect().top - box.top) * body.offsetHeight / box.height; return;
+  }
+  else if (act === 'top') { $('body').scrollTop = 0; return; }
+  else if (act === 'back') { inspecting = null; renderPanel(); $('body').scrollTop = listScroll; return; }
+  save(); renderPanel(); hud(); spotHTML();
+});
+$('close').onclick = closePanel;
+$('veil').onclick = closePanel;
+$('play').onclick = () => { show('game'); if (away && !away.shown) openPanel('away'), away.shown = true; };
+$('tshop').onclick = () => openPanel('shop');
+$('tsettings').onclick = () => { confirmReset = false; openPanel('settings'); };
+$('hshop').onclick = () => openPanel('shop');
+$('hlog').onclick = () => openPanel('log');
+$('haqua').onclick = () => openPanel('aqua');
+$('hsettings').onclick = () => { confirmReset = false; openPanel('settings'); };
+$('hhome').onclick = () => show('title');
+document.querySelectorAll('.pill').forEach(p => p.addEventListener('pointerup', () => p.blur()));
+
+// ---------- World to screen ----------
+// The camera follows the end of the dock, which keeps the player a third of the way across. One scale is used for
+// the whole screen, so on a long dock the shore scrolls out of view to the left.
+const targetView = () => {
+  const far = stand() + up('rod') + 6;
+  return { dock: stand(), sx: (FAR_END - DOCK_END) / (up('rod') + 6), sz: (BOTTOM - SURF) / seabed(far) };
+};
+let view = targetView();
+const X = d => DOCK_END + (d - view.dock) * view.sx;
+const D = x => view.dock + (x - DOCK_END) / view.sx;      // the reverse of X
+const Z = z => SURF + z * view.sz;
+
+// ---------- Fishing loop ----------
+let line = { state:'cast', t:0, dur:.7, aim:clampAim(S.aim.d, S.aim.z) }, caught = null, floats = [];
+function setState(state, dur) { line.state = state; line.t = 0; line.dur = dur; }
+function recast(delay = 0) { caught = null; line.aim = clampAim(S.aim.d, S.aim.z); setState('cast', .7); if (screen === 'game' && !panel) play('cast', delay); }
+function hook() {
+  if (line.state !== 'bite') return false;
+  land(true); return true;
+}
+function land(perfect) {
+  caught = roll(line.aim.d, line.aim.z, perfect ? PERFECT_LUCK : 0, perfect ? 2 : 1, line.sky, line.near);
+  caught.perfect = perfect;
+  if (perfect) { play('perfect'); floats.push({ x:X(line.aim.d), y:Z(line.aim.z) - 18, t:0, text:'PERFECT!' }); }
+  setState('reel', reelTime(line.aim.d, line.aim.z));
+}
+function step(dt) {
+  line.t += dt;
+  if (line.t < line.dur) return;
+  const a = line.aim;
+  if (line.state === 'cast') { setState('sink', sinkTime(a.z)); if (screen === 'game') play('plop'); }
+  else if (line.state === 'sink') setState('wait', biteTime() * (0.55 + Math.random() * 0.9));
+  else if (line.state === 'wait') { line.sky = cycle(); line.near = nearHook(a.d, a.z); setState('bite', .9); /* the odds are fixed from the bite */ if (screen === 'game') play('bite'); }
+  else if (line.state === 'bite') land(false);
+  else if (line.state === 'reel') {
+    const isNew = bank(caught);
+    if (screen === 'game') { toast(caught, isNew); play(isNew ? 'newfish' : 'catch'); }
+    floats.push({ x:X(stand()) - 14, y:SURF - 60, t:0, text:'+' + money(caught.value) });
+    recast(.45); save(); hud();
+    if (panel === 'shop' || panel === 'log' || panel === 'aqua') renderPanel();
+  }
+}
+
+// ---------- HUD ----------
+function hud() {
+  $('money').textContent = money(S.money);
+  const list = stands(), i = list.indexOf(stand());
+  $('walk').classList.toggle('hidden', list.length < 2);
+  $('standing').textContent = `Standing ${dist(stand())} out`;
+  $('walk').firstElementChild.disabled = i <= 0;
+  $('walk').lastElementChild.disabled = i >= list.length - 1;
+}
+function standAt(d) { S.stand = d >= up('dock') ? null : d; }
+function walk(step) {
+  const list = stands(), from = stand(), to = list[clamp(list.indexOf(from) + step, 0, list.length - 1)];
+  const reach = S.aim.d - from;                      // keep the same cast length
+  standAt(to); S.aim = clampAim(to + reach, S.aim.z); hover = null;
+  recast(); save(); hud(); spotHTML();
+}
+document.querySelectorAll('[data-walk]').forEach(b => b.onclick = () => walk(+b.dataset.walk));
+function toast(c, isNew) {
+  const r = c.junk ? (c.good ? TREASURE_TAG : JUNK_TAG) : RARITY[c.r];
+  $('toast').innerHTML = `<img src="${uri(ART[c.art])}" alt=""><div><b class="${c.name.length > 18 ? 'long' : ''}">${c.name}</b><span class="tag" style="color:${r.color}">${isNew ? 'NEW! ' : ''}${r.name}</span> <br>${size(c.cm)} &middot; +${money(c.value)} coins</div>`;
+  $('toast').classList.remove('off'); toastT = isNew ? 4 : 2.6;
+}
+let hover = null, spotKey = '';
+function spotHTML() {
+  const a = hover || line.aim;
+  // during a bite, show exactly the odds that the catch will be drawn from
+  const biting = !hover && line.state === 'bite', sky = biting ? line.sky : cycle(), near = biting ? line.near : nearHook(a.d, a.z);
+  const list = odds(a.d, a.z, 0, sky, near), shown = list.slice(0, 5);
+  const hooked = new Map(odds(a.d, a.z, PERFECT_LUCK, sky, near).map(o => [o.f, o.p]));
+  const pct = p => p < .01 ? '<1%' : Math.round(p * 100) + '%';
+  const odd = (auto, perfect) => `<span class="odds"><span>${pct(auto)}</span><span>${pct(perfect)}</span></span>`;
+  const chances = (auto, perfect) => odd(auto * fishShare(a.d, a.z), perfect * fishShare(a.d, a.z, true));   // fish share what the floor finds leave
+  const rest = list.slice(5), junk = junkShare(a.d, a.z), junkPerfect = junkShare(a.d, a.z, true), treasure = treasureShare(a.d, a.z), treasurePerfect = treasureShare(a.d, a.z, true);
+  const html = `<h4>${hover ? 'CAST HERE?' : 'YOUR SPOT'} &middot; ${zoneName(a.d)}</h4>
+    <div class="row"><span>${dist(a.d)} out</span><span>${depth(a.z)} deep</span></div>
+    <div class="row"><span>Catch chance</span><span class="odds"><span>Auto</span><span>Perfect</span></span></div>` +
+    (junk ? `<div class="row"><span class="tag" style="color:${TREASURE_TAG.color}">Treasure (sea floor)</span>${odd(treasure, treasurePerfect)}</div><div class="row"><span class="tag" style="color:${JUNK_TAG.color}">Trash (sea floor)</span>${odd(junk, junkPerfect)}</div>` : '') +
+    shown.map(o => `<div class="row"><span class="tag" style="color:${RARITY[o.r].color}">${S.log[o.f.art] ? o.f.name : '??? ' + RARITY[o.r].name}${o.near ? ' &middot; nearby' : ''}</span>${chances(o.p, hooked.get(o.f))}</div>`).join('') +
+    (rest.length ? `<div class="row"><span>+${rest.length} more</span>${chances(rest.reduce((s, o) => s + o.p, 0), rest.reduce((s, o) => s + hooked.get(o.f), 0))}</div>` : '');
+  if (html !== spotKey) { spotKey = html; $('spot').innerHTML = html; }
+}
+let shownCycle = null, newsUntil = 0;
+function hintHTML() {
+  $('hint').classList.toggle('hidden', !S.hints);
+  // on a tall screen the bar sits just above the spot card, however tall that card is
+  $('hint').style.bottom = stage.classList.contains('tall') ? $('spot').offsetHeight + 14 + 'px' : '';
+  $('weather').textContent = weatherName();
+  if (shownCycle !== cycle()) { if (shownCycle) newsUntil = T + 6; shownCycle = cycle(); }
+  const cheap = Object.entries(UPGRADES).some(([k,u]) => S.money >= u.costs[S.up[k]]);
+  $('hint').textContent = line.state === 'bite' ? 'BITE! Click or tap for a perfect hook'
+    : T < newsUntil ? { day:'Daytime: the fish have moved', night:'Night falls: the fish have moved', rain:'Rain: the fish have moved' }[shownCycle]
+    : cheap ? 'You can afford an upgrade - open the SHOP'
+    : 'Click or tap the water to cast. Farther and deeper means rarer';
+}
+
+// ---------- Input ----------
+function pointer(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x:(e.clientX - r.left) * W / r.width, y:(e.clientY - r.top) * H / r.height };
+}
+function aimAt(p) {
+  const d = D(p.x), z = (p.y - SURF) / view.sz;
+  return p.y > SURF - 12 && d > stand() - 1 ? clampAim(d, z) : null;
+}
+canvas.addEventListener('pointermove', e => {
+  if (screen !== 'game') return;
+  hover = e.pointerType === 'mouse' ? aimAt(pointer(e)) : null; canvas.style.cursor = line.state === 'bite' ? 'pointer' : hover ? 'crosshair' : 'default';
+});
+canvas.addEventListener('pointerleave', () => hover = null);
+canvas.addEventListener('pointerdown', e => {
+  if (screen === 'splash') { endSplash(); return; }
+  if (screen !== 'game' || panel) return;
+  if (hook()) return;
+  const a = aimAt(pointer(e));
+  if (a) { S.aim = a; recast(); save(); }
+});
+function endSplash() { if (screen === 'splash') show('title'); }
+
+// ---------- Drawing ----------
+function night() { return Math.floor(T / 120) % 2 === 1; }    // two minutes each
+// ---------- Time of day ----------
+// The light through one 240-second day: [second, sky top, sky bottom, light on everything, darkness 0-1].
+const LIGHT = [
+  [  0, '#8a9ee0', '#ffc9a0', '#ffd2bc', .25],   // dawn
+  [ 18, '#80d9ff', '#d9ecff', '#fff6e8', 0],     // morning
+  [ 60, '#6ccdff', '#bfe4ff', '#ffffff', 0],     // midday
+  [ 95, '#80d0ff', '#e8e4da', '#ffedcc', 0],     // afternoon
+  [114, '#7f78c8', '#ffab66', '#ffb585', .15],   // sunset
+  [126, '#3a3f7a', '#c06a7a', '#c4aed8', .6],    // twilight
+  [145, '#131a40', '#38467c', '#a3b0ea', 1],     // night
+  [215, '#131a40', '#38467c', '#a3b0ea', 1],
+  [230, '#2a3570', '#8a6a90', '#bab0e0', .7],    // before dawn
+  [240, '#8a9ee0', '#ffc9a0', '#ffd2bc', .25],
+];
+const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+let dusk = 0, tint = '#ffffff';
+function sky() {
+  const now = T % 240, i = LIGHT.findIndex(row => row[0] > now), a = LIGHT[i - 1], b = LIGHT[i], k = (now - a[0]) / (b[0] - a[0]);
+  dusk = a[4] + (b[4] - a[4]) * k;
+  tint = mix(a[3], b[3], k);
+  tint = mix(tint, mix(tint, '#000000', .18), wet);               // clouds take some of the light
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, mix(a[1], b[1], k)); g.addColorStop(1, mix(a[2], b[2], k));
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  if (dusk > 0) {
+    ctx.globalAlpha = dusk;
+    ctx.fillStyle = '#fff';
+    for (let j = 0; j < 45; j++) ctx.fillRect((j * 137.5) % W, (j * 61.3) % (SURF - 20), j % 7 ? 1.5 : 2.5, j % 7 ? 1.5 : 2.5);
+    ctx.globalAlpha = 1;
+  }
+  if (wet > 0.01) { ctx.fillStyle = `rgba(72,92,112,${0.5 * wet * (1 - dusk * 0.6)})`; ctx.fillRect(0, 0, W, H); }
+}
+// Colours everything drawn so far with the current light.
+function lighting() {
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.fillStyle = tint; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+}
+const scatter = n => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+function rainfall(surf) {
+  if (wet <= 0.01) return;
+  const colour = dusk > .5 ? '200,225,255' : '40,90,135';
+  ctx.strokeStyle = `rgba(${colour},${0.5 * wet})`; ctx.lineWidth = 1.2; ctx.beginPath();
+  for (let i = 0; i < 120; i++) {
+    const x = (scatter(i) * (W + 50) + T * 70) % (W + 50) - 25, y = (scatter(i + 500) * (H + 20) + T * 480) % (H + 20) - 15;
+    ctx.moveTo(x, y); ctx.lineTo(x + 2, y + 11);
+  }
+  ctx.stroke();
+  for (let i = 0; i < 26; i++) {
+    const age = (T * 1.6 + i * 0.37) % 1, x = (i * 151.7 + Math.floor(T * 1.6 + i * 0.37) * 67) % W;
+    ctx.strokeStyle = `rgba(255,255,255,${(1 - age) * wet})`; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, surf + wave(x), 1 + age * 8, 0.5 + age * 2, 0, 0, 7); ctx.stroke();
+  }
+}
+// Swimming fish drift toward wherever their species lives in the current cycle.
+function moveFish(dt) {
+  const c = cycle(), k = Math.min(1, dt * 0.6);
+  for (const f of FISH) {
+    const a = f.at[c];
+    if (!f.now) f.now = { ...a };
+    else for (const key of ['d0','d1','z0','z1']) f.now[key] += (a[key] - f.now[key]) * k;
+  }
+}
+// The title screen shows the same ocean as the game, with the starter's pier standing in it.
+const TITLE_MAX = 30;   // longest side, in stage pixels
+function titleScene() {
+  sky();
+  const surf = H - 124, bed = x => H - 74 + x * 64 / W + Math.sin(x / 70) * 4;
+  water(surf, bed);
+  FISH.forEach((f, i) => {
+    if (i % 6 || Math.max(fishBox(f).w, fishBox(f).h) > TITLE_MAX) return;   // only small fish on the title screen
+    const phase = T * (0.07 + (i % 5) * 0.015) + i * 1.7, x = W / 2 + (W / 2 - 20) * Math.sin(phase);
+    const y = surf + 14 + ((f.now ? Math.min(1, f.now.z0 / 66) : 0) * 0.5 + ((i * 0.37) % 1) * 0.5) * (bed(x) - surf - 24);
+    const { w, h } = fishBox(f);
+    fishImg(f.art, x, Math.max(y, surf + h / 2 + 3), w, Math.cos(phase) < 0, 0, S.log[f.art] ? .7 : .35);
+  });
+  if (IMG.pier.complete) ctx.drawImage(IMG.pier, 0, H - 169.6, 276.6, 169.6);
+  sand([[0, bed(0)], ...Array.from({ length:Math.ceil(W / 8) + 1 }, (_, i) => [i * 8, bed(i * 8)])]);
+}
+// Water and sand are see-through so they sit quietly behind everything else.
+function water(surf, bed) {
+  const g = ctx.createLinearGradient(0, surf, 0, H);
+  g.addColorStop(0,'rgba(0,143,204,.42)'); g.addColorStop(1,'rgba(0,88,135,.55)');
+  ctx.fillStyle = g; ctx.beginPath();
+  for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, surf + wave(x));
+  for (let x = Math.ceil(W / 8) * 8 + 8; x >= 0; x -= 8) ctx.lineTo(x, Math.max(surf, bed(x)));
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2.5; ctx.beginPath();
+  for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, surf + wave(x));
+  ctx.stroke();
+}
+function sand(points) {
+  ctx.beginPath();
+  for (const [x, y] of points) ctx.lineTo(x, y);
+  ctx.strokeStyle = 'rgba(168,138,77,.45)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.lineTo(W + 8, H + 2); ctx.lineTo(0, H + 2);
+  ctx.fillStyle = 'rgba(232,174,72,.4)'; ctx.fill();
+}
+const wave = x => Math.sin(x / 34 + T * 2) * 2.2 + Math.sin(x / 13 - T * 1.3) * 0.8;
+function fishImg(art, x, y, w, faceLeft, angle = 0, alpha = 1) {
+  const i = IMG[art]; if (!i.complete || !i.naturalWidth) return;
+  const h = w * i.naturalHeight / i.naturalWidth;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.rotate(angle); if (faceLeft) ctx.scale(-1, 1);
+  ctx.drawImage(spriteBitmap(art, w, ctx.getTransform().a), -w/2, -h/2, w, h); ctx.restore();
+}
+// Drawn lengths are in true proportion to real lengths. The smallest animals are held at a visible minimum.
+const PX_PER_CM = 0.17, MIN_LENGTH = 11, MAX_LENGTH = 330;
+function fishBox(f, cm = f.cm) {
+  const i = IMG[f.art], ratio = i.naturalWidth && i.naturalHeight ? i.naturalWidth / i.naturalHeight : 1.8;
+  const length = clamp(cm * PX_PER_CM, MIN_LENGTH, MAX_LENGTH);        // longest side of the drawing
+  return ratio >= 1 ? { w:length, h:length / ratio } : { w:length * ratio, h:length };
+}
+const labels = [];
+function label(...args) { labels.push([ctx.globalAlpha, ...args]); }
+function paintLabels() {
+  for (const [alpha, ...args] of labels.splice(0)) { ctx.globalAlpha = alpha; paintLabel(...args); }
+  ctx.globalAlpha = 1;
+}
+function paintLabel(text, x, y, size = 10, color = '#fff', align = 'center') {
+  ctx.font = `bold ${size}px Meiryo, sans-serif`; ctx.textAlign = align;
+  ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = '#008fcc';
+  ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
+}
+// Where a species' swimming fish is on screen right now, or null if none is showing.
+function swimmer(f, i) {
+  if (!f.now || i % 6) return null;
+  const lo = f.now.d0, hi = Math.min(f.now.d1, D(W));
+  if (hi - lo < 4) return null;
+  const phase = T * (0.05 + (i % 5) * 0.012) + i * 1.7;
+  const d = lo + (hi - lo) * (0.5 + 0.45 * Math.sin(phase));
+  const z = Math.min(f.now.z0 + (Math.min(f.now.z1, 190) - f.now.z0) * ((i * 0.37) % 1), seabed(d) - 1);
+  if (z < f.now.z0 - 0.5 || Z(z) > H - 5) return null;
+  const { w, h } = fishBox(f);
+  return { x:X(d), y:Math.max(SURF + h / 2 + 3, Math.min(Z(z), H - h / 2)), w, h, left:Math.cos(phase) < 0 };
+}
+function gameScene() {
+  sky();
+  const shore = X(0), bed = x => x < shore ? SURF : Z(seabed(D(x))) + Math.sin(x / 23) * 2;
+  water(SURF, bed);
+
+  // fish living in the water: each sits inside its own distance and depth range
+  const farD = D(W);
+  // biggest first, so they pass behind the small ones, and fainter so they never hide the hook
+  FISH.map((f, i) => ({ f, s:swimmer(f, i) })).filter(o => o.s).sort((a, b) => b.s.w - a.s.w)
+    .forEach(({ f, s }) => fishImg(f.art, s.x, s.y, s.w, s.left, 0, (S.log[f.art] ? .7 : .3) * clamp(60 / s.w, .4, 1)));
+
+  // seabed and shore
+  if (shore > 0) sand([[0, SURF - 22], [shore - 14, SURF - 20], ...Array.from({ length:Math.ceil((W + 8 - shore) / 8) + 1 }, (_, i) => [shore + i * 8, bed(shore + i * 8)])]);
+  else sand(Array.from({ length:Math.ceil(W / 8) + 2 }, (_, i) => [i * 8, bed(i * 8)]));
+
+  // dock
+  const end = X(stand()), dockEnd = X(up('dock')), deck = SURF - 20;
+  ctx.fillStyle = '#72501e';
+  for (let px = dockEnd - 14; px > Math.max(0, shore + 4); px -= 40) {   // evenly spaced, however long the dock is
+    ctx.globalAlpha = px > end ? .22 : 1;   // posts ahead of you fade with the deck
+    ctx.fillRect(px - 3, deck, 6, Math.max(20, Z(seabed(D(px))) - deck + 4));
+    ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = '#805920'; ctx.fillRect(0, deck - 3, end, 4);
+  ctx.fillStyle = '#bb8433'; ctx.fillRect(0, deck + 1, end, 7);
+  if (dockEnd > end) {   // the dock ahead of you fades, so the line and fish show through
+    ctx.globalAlpha = .35; ctx.fillStyle = '#805920'; ctx.fillRect(end, deck - 3, dockEnd - end, 11); ctx.globalAlpha = 1;
+  }
+
+  // distance markers measured from the shore, at round numbers in the chosen unit
+  const perM = imperial() ? 3.28084 : 1, far = farD * perM, near = Math.max(0, D(0)) * perM, span = far - near;
+  const gap = [10, 20, 50, 100, 200, 500].find(n => n / perM * view.sx >= 55) || 1000;
+  for (let n = Math.max(gap, Math.ceil(near / gap) * gap); n < far - 2 * perM; n += gap) {
+    ctx.fillStyle = 'rgba(6,81,111,.35)'; ctx.fillRect(X(n / perM), SURF + 4, 1, 6);
+    label(`${n} ${unit()}`, X(n / perM), SURF + 21, 9);
+  }
+
+  drawAngler(end, deck);
+  drawReach();
+}
+const PLAYER_SCALE = 0.65;
+// A tapered rod: cork grip behind the hand, reel underneath, and line guides along the blank.
+function drawRod(x0, y0, cx, cy, x1, y1) {
+  const at = t => [0, 1].map(i => (1 - t) * (1 - t) * [x0, y0][i] + 2 * (1 - t) * t * [cx, cy][i] + t * t * [x1, y1][i]);
+  const run = (from, to, width, colour) => { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); for (let i = 0; i <= 6; i++) ctx.lineTo(...at(from + (to - from) * i / 6)); ctx.stroke(); };
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) { run(i / 6, (i + 1) / 6, 4 - i * .42, '#24170a'); run(i / 6, (i + 1) / 6, 2.2 - i * .3, i % 2 ? '#a8702c' : '#8a551d'); }
+  const [bx, by] = at(0), [hx, hy] = at(.16), back = [bx - (hx - bx) * .9, by - (hy - by) * .9];
+  for (const [w, c] of [[5.4, '#4a3210'], [3.4, '#d9a86a']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(...back); ctx.lineTo(hx, hy); ctx.stroke(); }
+  const [rx, ry] = at(.13);
+  ctx.fillStyle = '#c9d4de'; ctx.strokeStyle = '#2f3b4a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(rx + 2.4, ry + 3.4, 3.4, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#2f3b4a'; ctx.beginPath(); ctx.arc(rx + 2.4, ry + 3.4, 1.1, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#e8eef3'; ctx.lineWidth = .9;
+  for (const t of [.45, .68, .9]) { const [gx, gy] = at(t); ctx.beginPath(); ctx.arc(gx + .8, gy + 1.2, 1.3, 0, 7); ctx.stroke(); }
+}
+function drawAngler(end, deck) {
+  const x = end - 16, a = line.aim, p = clamp(line.t / line.dur, 0, 1);
+  // the player, bucket and rod are drawn at reduced size, shrunk toward their spot on the end of the dock
+  const shrink = (px, py) => ({ x: end + (px - end) * PLAYER_SCALE, y: deck - 2 + (py - (deck - 2)) * PLAYER_SCALE });
+  ctx.save(); ctx.translate(end, deck - 2); ctx.scale(PLAYER_SCALE, PLAYER_SCALE); ctx.translate(-end, -(deck - 2));
+  const res = ctx.getTransform().a;
+  if (IMG.bucket.complete && IMG.bucket.naturalWidth) ctx.drawImage(spriteBitmap('bucket', 16, res), x - 31, deck - 21.5, 16, 18.5);
+
+  const bend = line.state === 'reel' ? 7 : line.state === 'bite' ? 5 : 0;
+  const swing = line.state === 'cast' ? Math.sin(p * Math.PI) * -16 : 0;
+  const rodEnd = { x: end + 12 + swing, y: deck - 48 + bend }, tip = shrink(rodEnd.x, rodEnd.y);   // tip is where the line starts
+  drawRod(x + 3, deck - 23, end + swing, deck - 52, rodEnd.x, rodEnd.y);
+  if (IMG.angler.complete && IMG.angler.naturalWidth) ctx.drawImage(spriteBitmap('angler', 34, res), x - 17, deck - 52, 34, 49);
+  ctx.restore();
+
+  const tx = X(a.d), bob = SURF + wave(tx), hz = Z(a.z);
+  let fx = tx, fy = bob, hx = tx, hy = bob;
+  if (line.state === 'cast') { fx = hx = tip.x + (tx - tip.x) * p; fy = hy = tip.y + (bob - tip.y) * p - Math.sin(p * Math.PI) * 46; }
+  else if (line.state === 'sink') hy = bob + (hz - bob) * p;
+  else if (line.state === 'wait') hy = hz + Math.sin(T * 3) * 1.5;
+  else if (line.state === 'bite') { fy += Math.abs(Math.sin(T * 22)) * 6; hx += Math.sin(T * 40) * 3; hy = hz; }
+  else if (line.state === 'reel') { const home = end + 6; hx = fx = tx + (home - tx) * p; hy = hz + (deck - 6 - hz) * p * p; fy = SURF + wave(fx); if (hy < fy) fy = hy; }
+
+  const ink = dusk > .5 ? 'rgba(255,255,255,.85)' : 'rgba(6,81,111,.85)';   // stays visible on the pale water
+  ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(tip.x, tip.y); ctx.lineTo(fx, fy); ctx.lineTo(hx, hy); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(fx, fy, 4, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ff4c4c'; ctx.beginPath(); ctx.arc(fx, fy, 4, Math.PI, 0); ctx.fill();
+  if (line.state === 'reel' && caught) fishImg(caught.art, hx, hy + 4, fishBox(caught.f, caught.cm).w, true, p * .7);
+  else { ctx.strokeStyle = '#ffd84d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hx, hy + 3, 3, -1.2, Math.PI); ctx.stroke(); }
+  if (line.state === 'bite') label('!', tx, SURF - 14 - Math.abs(Math.sin(T * 8)) * 5, 30, '#ffd84d');
+}
+// Outline of everywhere the current gear can reach, plus the hover marker.
+function drawReach() {
+  if (screen !== 'game') return;
+  const d0 = stand() + 2, d1 = stand() + up('rod');
+  ctx.save(); ctx.setLineDash([5,5]); ctx.strokeStyle = dusk > .5 ? 'rgba(255,255,255,.45)' : 'rgba(6,81,111,.4)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(X(d0), SURF + 4);
+  for (let i = 0; i <= 24; i++) { const d = d0 + (d1 - d0) * i / 24; ctx.lineTo(X(d), Z(Math.min(up('line'), seabed(d) - .3))); }
+  ctx.lineTo(X(d1), SURF + 4); ctx.stroke(); ctx.restore();
+  if (hover && !panel) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(hover.d), Z(hover.z), 8, 0, 7); ctx.stroke();
+  }
+}
+function splashScene() {
+  const t = splashT, cx = W / 2, k0 = H / 360, g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#007db3'); g.addColorStop(1,'#003a5c');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  const drop = clamp(t / .8, 0, 1), y = -20 + (200 * k0 + 20) * drop * drop + (t > .8 ? Math.sin((t - .8) * 7) * 7 * Math.max(0, 1.8 - t) : 0);
+  if (t > .8) for (let k = 0; k < 3; k++) {
+    const r = (t - .8 - k * .28) * 90; if (r <= 0) continue;
+    ctx.strokeStyle = `rgba(255,255,255,${Math.max(0, .8 - r / 160)})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(cx, 200 * k0 + 5, r, r * .22, 0, 0, 7); ctx.stroke();
+  }
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, y - 18); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, y, 18, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ff4c4c'; ctx.beginPath(); ctx.arc(cx, y, 18, Math.PI, 0); ctx.fill();
+  ctx.strokeStyle = '#008fcc'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, y, 18, 0, 7); ctx.stroke();
+  const a = clamp((t - 1.1) / .6, 0, 1);
+  ctx.globalAlpha = a;
+  if (IMG.title.complete) ctx.drawImage(IMG.title, cx - Math.min(463, W - 16) / 2, 52 * k0, Math.min(463, W - 16), Math.min(463, W - 16) * 120 / 463);   // the title screen's own logo
+  label('CAST  \u00b7  WAIT  \u00b7  COLLECT', cx, 262 * k0, 14);
+  ctx.globalAlpha = a * (.55 + .45 * Math.sin(T * 4));
+  label('click or tap to start', cx, 332 * k0, 11);
+  ctx.globalAlpha = 1;
+  fishImg('01_clownfish', -60 + (t * 190) % (W + 120), 292 * k0, 58, false, 0, .8);
+  fishImg('03_blue_tang', W + 60 - (t * 130) % (W + 120), 232 * k0, 44, true, 0, .6);
+}
+
+// ---------- Main loop ----------
+let prev = Date.now(), slow = 0;
+function tick() {
+  const now = Date.now();
+  let dt = (now - prev) / 1000; prev = now;
+  if (dt > 120) {                      // tab slept or the computer was suspended
+    const g = idleGains(dt);
+    if (g.n) { away = g; hud(); if (screen === 'game') openPanel('away'), away.shown = true; }
+    dt = 0;
+  }
+  T += Math.min(dt, .1);
+  if ((weatherLeft -= dt) <= 0) { raining = !raining; weatherLeft = raining ? 45 + Math.random() * 45 : 100 + Math.random() * 100; }
+  wet += ((isRaining() ? 1 : 0) - wet) * Math.min(1, dt);
+  moveFish(dt);
+  updateMusic(Math.min(dt, 1));
+  if (screen === 'splash') { splashT += Math.min(dt, .1); if (splashT > 4.2) endSplash(); }
+  // The angler keeps fishing whenever the game screen is up, menus and hidden tabs included.
+  if (screen === 'game') { let left = dt; while (left > 0) { const s = Math.min(left, .1); step(s); left -= s; } }
+
+  const want = targetView(), k = Math.min(1, dt * 4);
+  view.dock += (want.dock - view.dock) * k; view.sx += (want.sx - view.sx) * k; view.sz += (want.sz - view.sz) * k;
+  if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.add('off');
+  floats = floats.filter(f => (f.t += dt) < 1.4);
+  if (screen === 'game' && (slow += dt) > .15) { slow = 0; spotHTML(); hintHTML(); }
+}
+function draw() {
+  if (screen === 'splash') splashScene();
+  else if (screen === 'title') { titleScene(); rainfall(H - 124); lighting(); }
+  else {
+    gameScene();
+    rainfall(SURF);
+    lighting();
+    for (const f of floats) { ctx.globalAlpha = clamp(1.4 - f.t, 0, 1); label(f.text, f.x, f.y - f.t * 22, 13, '#ffd84d'); ctx.globalAlpha = 1; }
+  }
+  paintLabels();
+  if (panel === 'aqua') drawTank();
+  if (fade > 0) { ctx.fillStyle = `rgba(255,255,255,${fade})`; ctx.fillRect(0,0,W,H); fade -= .06; }
+}
+function frame() { tick(); draw(); requestAnimationFrame(frame); }
+setInterval(() => { if (document.hidden) tick(); }, 1000);
+setInterval(save, 5000);
+addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+// Earnings from while the game was closed (only for a returning player).
+{
+  const gone = (Date.now() - S.last) / 1000;
+  if (gone > 60 && S.total > 0) { const g = idleGains(gone); if (g.n) away = g; save(); }
+}
+hud();
+frame();
+</script>
+</body>
+</html>
