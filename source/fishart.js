@@ -211,15 +211,11 @@ const M = {
   photo: (n, at = .76, col) => ({ S, k, clip, x0, w, y0, h }) => { for (let i = 0; i < n; i++) { const x = x0 + w * (.16 + .62 * i / (n - 1)), y = y0 + h * (at - .05 * Math.sin(i * 2.1)), c = col || k.glow; S.circle(x, y, h * .09, { fill: S.rad([[0, c, .9], [1, c, 0]]), clip }); S.circle(x, y, h * .035, { fill: '#f2ffff', clip }); } },
 };
 const marks = (...list) => o => list.forEach(f => f && f(o));
-// Gill cover, and the line of the mouth.
+// Gill cover.
 function gill(S, k, b, x, height = .72) {
   const y = (b.y0 + b.y1) / 2, h = b.h * height / 2;
   S.path(`M${R(x + 5)} ${R(y - h)}Q${R(x - 13)} ${R(y)} ${R(x + 2)} ${R(y + h)}`, { stroke: dark(k.back, .35), sw: 1.8, sop: .8, clip: b.clip });
   S.path(`M${R(x + 1.5)} ${R(y - h)}Q${R(x - 16)} ${R(y)} ${R(x - 1.5)} ${R(y + h)}`, { stroke: '#ffffff', sw: 1.6, sop: .45, clip: b.clip });
-}
-function mouth(S, k, x, y, len, droop = 3, pout) {
-  S.path(`M${R(x)} ${R(y)}Q${R(x - len * .5)} ${R(y + droop * 1.4)} ${R(x - len)} ${R(y + droop)}`, { stroke: dark(k.back, .6), sw: 1.8 });
-  if (pout) { S.path(smooth([[x - 4, y - 4], [x + 4, y - 3], [x + 2, y], [x - 5, y - .5]]), { fill: k.lip || lite(k.side, .35), stroke: k.line, sw: 1 }); S.path(smooth([[x - 5, y + .5], [x + 2, y + 1], [x + 3, y + 4], [x - 4, y + 5]]), { fill: k.lip || lite(k.side, .35), stroke: k.line, sw: 1 }); }
 }
 
 // ---- The bony-fish rig. Most rigs below are settings of it. ----
@@ -231,11 +227,11 @@ function bony(S, k, o) {
     long: [[L * 1.12, sn, 1], [L * .84, -H * .2], [L * .66, -H * .48]], beak: [[L * 1.02, sn, 1], [L * .8, -H * .5]], bill: [[L * .9, sn], [L * .72, -H * .55]], under: [[L * 1.06, -H * .12], [L * .84, -H * .5]],
   }[nose];
   const chin = {
-    point: [[L * .82, H * .38 + sn]], round: [[L * .93, H * .34], [L * .72, H * .66]], blunt: [[L * .93, H * .45], [L * .68, H * .82]],
-    long: [[L * .82, H * .28], [L * .62, H * .5]], beak: [[L * .8, H * .5]], bill: [[L * .72, H * .5]], under: [[L * .9, H * .16], [L * .74, H * .48]],
+    point: [[L * .82, H * .38 + sn]], round: [[L * .72, H * .66], [L * .93, H * .34]], blunt: [[L * .68, H * .82], [L * .93, H * .45]],
+    long: [[L * .62, H * .5], [L * .82, H * .28]], beak: [[L * .8, H * .5]], bill: [[L * .72, H * .5]], under: [[L * .74, H * .48], [L * .9, H * .16]],
   }[nose];
   const pts = [...snout, [L * hx + L * .2, -H * .94], [L * hx - L * .18, -H], [-L * .42, -H * .66], [-L * .76, -ped], [-L * .95, -ped * 1.05],
-    [-L * .95, ped * 1.05], [-L * .76, ped * 1.05], [-L * .38, H * .66], [L * hx - L * .12, H], [L * hx + L * .25, H * .9], ...chin];
+    [-L * .95, ped * 1.05], [-L * .76, ped * 1.05], [-L * .38, H * .66], [L * hx - L * .12, H], [Math.min(L * hx + L * .25, chin[0][0] - L * .08), H * .9], ...chin];
   const edge = sample(pts), top = x => Math.min(...edge.filter(p => Math.abs(p[0] - x) < L * .06).map(p => p[1])), bot = x => Math.max(...edge.filter(p => Math.abs(p[0] - x) < L * .06).map(p => p[1]));
   const up = x => [x, top(x) + 5], dn = x => [x, bot(x) - 5], D = H * dh, T = tl * Math.max(H, L * .3);
   // tail
@@ -283,7 +279,6 @@ function bony(S, k, o) {
   const gx = L * (o.gx ?? (nose === 'long' ? .5 : .46));
   if (o.gill !== false) gill(S, k, body, gx, o.gh ?? .74);
   const ex = L * (o.ex ?? (nose === 'long' ? .72 : .7)), er = o.er ?? Math.max(4.4, Math.min(9, H * .2)), ey = o.ey ?? -H * .2;
-  if (o.mouth !== false) mouth(S, k, pts[0][0] - 1, pts[0][1] + 2 + lip, L * (o.ml ?? .16), o.droop ?? 3, o.pout);
  
   // side fin
   const px = gx - 8, py = H * (o.py ?? .22), ps = o.ps ?? 1;
@@ -309,14 +304,6 @@ function shark(S, k, o = {}) {
   for (let i = 0; i < gills; i++) { const x = L * .42 - i * 6.5; S.path(`M${R(x + 2)} ${R(-H * .32)}Q${R(x - 5)} ${R(H * .08)} ${R(x)} ${R(H * .48)}`, { stroke: dark(k.back, .45), sw: 1.7, sop: .85 }); }
   fin(S, k, [L * .3, H * .5], [[L * .1, H * (.7 + .5 * pl)], [-L * .06, H * (.8 + 1.05 * pl), 1], [L * .06, H * (.72 + .45 * pl)]], [L * .12, H * .62], { rays: 6, scallop: 0, op: .97 });
   return { b, pts, L, H };
-}
-// The mouth of a toothed shark.
-function sharkFace(S, k, L, H, { jaw = true, ex = .76, ey = -.16, er = 5.2 } = {}) {
-  if (jaw) {
-    S.path(`M${R(L * .95)} ${R(H * .2)}Q${R(L * .74)} ${R(H * .34)} ${R(L * .6)} ${R(H * .54)}`, { stroke: dark(k.back, .65), sw: 2.4 });
-    fangs(S, L * .91, H * .24, L * .66, H * .47, 7, H * .17, 1);
-  }
- 
 }
 // Ridged, horizontal flukes and pleats for whales
 function whale(S, k, o) {
@@ -381,15 +368,13 @@ add('Sardine', (S, k) => bony(S, k, { L: 90, H: 20, ped: 5, nose: 'point', dorsa
 add('Anchovy', (S, k) => bony(S, k, { L: 92, H: 17, ped: 4.5, nose: 'under', ml: .34, droop: 5, lip: 3, dorsal: 'tri', er: 6.6, mark: marks(M.back(k.back, .34), M.band(.48, lite(k.side, .8), 6, 0, .95)) }));
 add('Herring', (S, k) => bony(S, k, { L: 90, H: 24, ped: 5, dorsal: 'tri', tl: 1.1, scale: 7, mark: marks(M.back(k.back, .34), M.band(.5, '#ffffff', 5, 2, .45), M.lateral(k.acc)) }));
 add('Sprat', (S, k) => bony(S, k, { L: 82, H: 19, ped: 4.5, nose: 'under', lip: 2, dorsal: 'tri', er: 6.2, scale: 5.5, mark: marks(M.back(k.back, .3), M.band(.46, k.acc, 3, 2)) }));
-add('Barracuda', (S, k) => bony(S, k, { L: 108, H: 18, ped: 6, nose: 'long', dorsal: 'tri', second: true, tail: 'fork', ml: .36, droop: 2, mouth: true, scale: 4.5,
-  under: ({ S }) => fangs(S, 112, 4, 88, 8, 6, 5, -1), mark: marks(M.back(k.back, .3), M.bars([.24, .34, .44, .54, .64], dark(k.back, .45), 4, 6, .55), M.spots(6, 2.4, dark(k.back, .6), 'bar', { from: .1, to: .42, hi: .6, lo: .75 })) }));
+add('Barracuda', (S, k) => bony(S, k, { L: 108, H: 18, ped: 6, nose: 'long', dorsal: 'tri', second: true, tail: 'fork', ml: .36, droop: 2, mouth: true, scale: 4.5, mark: marks(M.back(k.back, .3), M.bars([.24, .34, .44, .54, .64], dark(k.back, .45), 4, 6, .55), M.spots(6, 2.4, dark(k.back, .6), 'bar', { from: .1, to: .42, hi: .6, lo: .75 })) }));
 add('Needlefish', (S, k) => { const f = bony(S, k, { L: 78, H: 11, ped: 3.5, nose: 'beak', dorsal: 'none', pelvic: false, anal: false, tail: 'fork', tl: .8, mouth: false, er: 4.6, gill: true, gx: .5, scale: 4, mark: marks(M.back(k.back, .34), M.band(.5, k.acc, 2.4, 0)),
     under: ({ S, k, top, bot }) => { fin(S, k, [-30, top(-30) + 3], [[-42, -24]], [-56, top(-56) + 3]); fin(S, k, [-30, bot(-30) - 3], [[-42, 23]], [-56, bot(-56) - 3]); } });
   for (const s of [-1, 1]) limb(S, k, [[74, 1 + s * 2], [110, 2 + s * 1.6], [148, 3 + s * .3]], [4.6, 3, 1], { line: 1, grad: false }); fangs(S, 86, 3, 126, 3, 9, 2.6, 1); });
 add('Wahoo', (S, k) => bony(S, k, { L: 108, H: 19, ped: 4.5, nose: 'long', tail: 'crescent', dorsal: 'long', dh: .9, finlets: 6, ml: .3, scale: 4,
   mark: marks(M.back(k.back, .42), M.bars([.16, .23, .3, .37, .44, .51, .58, .65], k.acc, 4.4, 7, .85), M.lateral(lite(k.side, .7))) }));
-add('Pike', (S, k) => bony(S, k, { L: 100, H: 21, ped: 8, nose: 'long', dorsal: 'none', second: true, dh: 1.5, anal: true, tail: 'fork', tl: .95, ml: .34, ex: .7, ey: -8,
-  under: ({ S }) => fangs(S, 104, 5, 84, 8, 5, 4.5, -1), mark: marks(M.back(k.back, .34), M.spots(34, 3, k.acc, 'pike', { from: .06, to: .7, hi: .2, lo: .7, op: .8 })) }));
+add('Pike', (S, k) => bony(S, k, { L: 100, H: 21, ped: 8, nose: 'long', dorsal: 'none', second: true, dh: 1.5, anal: true, tail: 'fork', tl: .95, ml: .34, ex: .7, ey: -8, mark: marks(M.back(k.back, .34), M.spots(34, 3, k.acc, 'pike', { from: .06, to: .7, hi: .2, lo: .7, op: .8 })) }));
 add('Arowana', (S, k) => bony(S, k, { L: 104, H: 23, ped: 9, nose: 'under', ml: .26, droop: 9, lip: 2, tail: 'fan', tl: .85, dorsal: 'none', anal: 'long', second: false, scale: 17, er: 7,
   under: ({ S, k, top }) => { fin(S, k, [-20, top(-20) + 4], [[-52, -36], [-86, -24]], [-90, -5], { rays: 10 }); barbel(S, k, [108, -4], [122, -6], [126, -16], 3); }, mark: marks(M.back(k.back, .26), M.lateral(k.acc)) }));
 add('Tarpon', (S, k) => bony(S, k, { L: 98, H: 32, ped: 7, nose: 'under', ml: .26, droop: 12, lip: 1, dorsal: 'tri', tail: 'fork', tl: 1.1, er: 9, scale: 13,
@@ -421,7 +406,7 @@ add('Mandarinfish', (S, k) => bony(S, k, { L: 72, H: 30, ped: 8, nose: 'round', 
 add('Ocean Sunfish', (S, k) => { fin(S, k, [6, -46], [[-12, -88], [-30, -112, 1], [-34, -76]], [-42, -38], { rays: 10, scallop: 1, op: .95 }); fin(S, k, [6, 46], [[-12, 88], [-30, 112, 1], [-34, 76]], [-42, 38], { rays: 10, scallop: 1, op: .95 });
   const b = bodyOf(S, [[70, 4], [62, -26], [32, -52], [-6, -55], [-40, -46], [-56, -30], [-50, -12], [-62, 2], [-50, 16], [-58, 32], [-40, 48], [-4, 56], [34, 50], [62, 30]], k, { scale: 0, wet: true,
     mark: marks(M.spots(30, 3.4, lite(k.belly, .2), 'mola', { from: .06, to: .82, hi: .12, lo: .88, op: .5 }), M.marble(dark(k.side, .14), 'molam')) });
-  gill(S, k, b, 20, .26); mouth(S, k, 69, 4, 9, 1, true); fin(S, k, [18, 2], [[2, -8], [-8, 8], [4, 16]], [16, 12], { rays: 6 }); });
+  gill(S, k, b, 20, .26); fin(S, k, [18, 2], [[2, -8], [-8, 8], [4, 16]], [16, 12], { rays: 6 }); });
 add('Opah', (S, k) => bony(S, k, { L: 74, H: 56, hx: .08, ped: 7, nose: 'round', tail: 'crescent', tl: .72, dorsal: 'sweep', dh: .82, anal: 'long', ah: .3, pelvic: 'long', er: 10, ey: -18, ps: 1.3, scale: 0, pout: true,
   mark: marks(M.back(dark(k.back, .05), .3, .5), M.spots(34, 3.8, '#fff6f8', 'opah', { from: .08, to: .7, hi: .14, lo: .86 })) }));
 add('Sea Bream', (S, k) => bony(S, k, { L: 80, H: 40, ped: 8, nose: 'blunt', dorsal: 'spiny', dh: .6, tail: 'fork', tl: .82, scale: 9, ey: -12,
@@ -434,11 +419,11 @@ add('Pufferfish', (S, k) => { const balls = Array.from({ length: 26 }, (_, i) =>
   fin(S, k, [-48, -14], [[-78, -26], [-84, 0], [-78, 26]], [-48, 14]); fin(S, k, [-26, -40], [[-40, -66], [-52, -50]], [-48, -28]); fin(S, k, [-26, 40], [[-40, 66], [-52, 50]], [-48, 28]);
   balls.forEach(([x, y], i) => { const a = i / 26 * Math.PI * 2; if (x < 44) S.path(`M${R(x - Math.sin(a) * 4)} ${R(y + Math.cos(a) * 4)}L${R(x * 1.17)} ${R(y * 1.19)}L${R(x + Math.sin(a) * 4)} ${R(y - Math.cos(a) * 4)}Z`, { fill: k.side, stroke: k.line, sw: 1.2 }); });
   bodyOf(S, balls, k, { scale: 0, mark: marks(M.belly(k.belly, .6), M.spots(30, 3, dark(k.back, .35), 'puff', { from: .08, to: .85, hi: .1, lo: .52 })) });
-  mouth(S, k, 58, 6, 11, 2, true); fin(S, k, [6, 4], [[-14, -6], [-22, 12], [-8, 22]], [6, 18]); });
+  fin(S, k, [6, 4], [[-14, -6], [-22, 12], [-8, 22]], [6, 18]); });
 add('Boxfish', (S, k) => { fin(S, k, [-56, -8], [[-86, -28], [-92, 0], [-86, 24]], [-56, 8]); fin(S, k, [-22, -36], [[-30, -58], [-46, -46]], [-44, -30]); fin(S, k, [-20, 32], [[-30, 52], [-46, 40]], [-44, 26]);
   const b = bodyOf(S, [[72, 14], [62, 6], [50, -8], [44, -36, 1], [6, -40], [-34, -36], [-60, -10], [-60, 10], [-42, 32], [0, 38], [46, 34, 1], [64, 24]], k, { scale: 0,
     mark: marks(({ S, clip }) => { for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) { const x = -48 + c * 14 + (r % 2) * 7, y = -28 + r * 18; S.path(smooth(starShape(x, y, 8, 7)), { stroke: dark(k.side, .35), sw: 1, sop: .55, clip }); S.circle(x, y, 3.4, { fill: k.acc, clip }); } }, M.belly(k.belly, .76, .7)) });
-  gill(S, k, b, 30, .4); mouth(S, k, 72, 16, 8, 1, true); fin(S, k, [24, 4], [[6, -4], [0, 12], [10, 18]], [22, 14]); });
+  gill(S, k, b, 30, .4); fin(S, k, [24, 4], [[6, -4], [0, 12], [10, 18]], [22, 14]); });
 add('Perch', B(k => ({ L: 80, H: 35, ped: 9, nose: 'point', dorsal: 'spiny', tail: 'fork', tl: .8, scale: 7, mark: marks(M.back(k.back, .24, .6), M.bars([.22, .35, .48, .61, .74], k.acc, 8, -4, .72)) })));
 add('Tilapia', B(k => ({ L: 78, H: 39, ped: 11, nose: 'round', dorsal: 'spiny', dh: .7, tail: 'fan', tl: .76, scale: 9, pout: true, mark: marks(M.bars([.24, .38, .52, .66], k.acc, 6, 4, .55), M.belly(k.belly, .76, .7)) })));
 add('Goby', (S, k) => bony(S, k, { L: 80, H: 22, ped: 8, nose: 'blunt', tail: 'fan', tl: 1, dorsal: 'tri', second: true, anal: 'long', ah: .8, er: 8.6, ey: -13, ex: .7, ps: 1.4, scale: 6,
@@ -455,14 +440,13 @@ add('Haddock', (S, k) => { bony(S, k, { L: 94, H: 27, hx: .3, ped: 6, nose: 'poi
   barbel(S, k, [84, 11], [86, 21], [82, 27], 3); });
 add('Pollock', B(k => ({ L: 100, H: 24, ped: 5, nose: 'under', ml: .24, droop: 6, lip: 2, tail: 'fork', dorsal: 'tri', second: true, anal: 'long', ah: .6, scale: 4.5, mark: marks(M.back(k.back, .42), M.lateral(k.acc, .44), M.belly(k.belly, .72, .8)) })));
 add('Sablefish', B(k => ({ L: 102, H: 22, ped: 6, nose: 'point', tail: 'fork', tl: .95, dorsal: 'spiny', dh: .65, anal: true, scale: 4, mark: marks(M.back(dark(k.back, .3), .4, .7), M.spots(22, 3.2, k.acc, 'sable', { hi: .18, lo: .5, op: .55 })) })));
-add('Red Snapper', (S, k) => bony(S, k, { L: 86, H: 37, ped: 9, nose: 'point', sn: 8, tail: 'fork', tl: .8, dorsal: 'spiny', dh: .65, ml: .26, droop: 2, er: 8.4, ey: -12, scale: 9,
-  under: ({ S }) => fangs(S, 80, 12, 68, 13, 2, 6, 1), mark: marks(M.back(k.back, .3, .6), M.band(.56, lite(k.side, .45), 3, 6, .6)) }));
+add('Red Snapper', (S, k) => bony(S, k, { L: 86, H: 37, ped: 9, nose: 'point', sn: 8, tail: 'fork', tl: .8, dorsal: 'spiny', dh: .65, ml: .26, droop: 2, er: 8.4, ey: -12, scale: 9, mark: marks(M.back(k.back, .3, .6), M.band(.56, lite(k.side, .45), 3, 6, .6)) }));
 add('Grouper', (S, k) => bony(S, k, { L: 92, H: 40, ped: 13, nose: 'under', sn: 6, ml: .36, droop: 13, lip: 4, pout: true, tail: 'fan', tl: .72, dorsal: 'spiny', dh: .5, anal: true, er: 7, ey: -16, scale: 4.5, ps: 1.2,
   mark: marks(M.spots(30, 6, k.acc, 'grp', { from: .06, to: .74, hi: .1, lo: .74, op: .72 }), M.spots(36, 2, dark(k.back, .5), 'grp2', { to: .9 })) }));
 add('Giant Trevally', (S, k) => bony(S, k, { L: 88, H: 40, hx: .24, ped: 4.5, nose: 'blunt', sn: 8, tail: 'crescent', tl: 1, dorsal: 'sweep', dh: .48, anal: true, ah: .4, ml: .2, droop: 5, lip: 2, scale: 4, er: 7.6, ey: -10,
   mark: marks(M.back(k.back, .34, .6), ({ S, clip }) => { for (let i = 0; i < 8; i++) S.path(`M${-78 + i * 7} ${-1 + i * .2}L${-74 + i * 7} ${1}`, { stroke: k.line, sw: 3, clip }); }, M.spots(18, 1.4, k.line, 'gt', { hi: .15, lo: .5 }), M.lateral('#ffffff')) }));
 DRAW['Piranha'] = (S, k) => { bony(S, k, { L: 68, H: 45, hx: .05, ped: 9, nose: 'under', sn: 8, ml: .32, droop: 7, lip: 5, tail: 'square', tl: .72, dorsal: 'tri', dh: .72, adipose: true, anal: 'long', ah: .5, er: 8, ey: -16, ex: .66, gx: .28, scale: 5,
-  mark: marks(M.belly(k.acc, .6), M.back(k.back, .34, .55), M.spots(30, 1.6, '#eef4ff', 'pir', { from: .1, to: .7, hi: .15, lo: .55 })) }); fangs(S, 66, 3, 48, 13, 5, 7, 1); fangs(S, 60, 14, 46, 19, 4, 6, -1); };
+  mark: marks(M.belly(k.acc, .6), M.back(k.back, .34, .55), M.spots(30, 1.6, '#eef4ff', 'pir', { from: .1, to: .7, hi: .15, lo: .55 })) }); };
 add('Hatchetfish', (S, k) => bony(S, k, { L: 52, H: 46, hx: .3, ped: 4, nose: 'beak', sn: -8, tail: 'fork', tl: .6, dorsal: 'tri', dh: .5, anal: true, ah: .4, pelvic: false, er: 12, ey: -18, ex: .58, gx: .28, ml: .16, droop: 9, scale: 7, wet: false,
   mark: marks(M.back(k.back, .26, .7), M.bars([.44, .56, .68], '#ffffff', 2, 4, .45), M.photo(7, .84)) }));
 add('Lanternfish', (S, k) => bony(S, k, { L: 80, H: 23, ped: 6, nose: 'blunt', tail: 'fork', dorsal: 'tri', adipose: true, er: 11, ex: .72, ey: -5, gx: .42, ml: .26, droop: 6, scale: 8,
@@ -485,7 +469,7 @@ add('Sturgeon', (S, k) => { bony(S, k, { L: 106, H: 20, hx: .25, ped: 6, nose: '
     under: ({ S, k, top }) => { fin(S, k, [-98, -5], [[-118, -20], [-150, -42, 1], [-126, -8], [-118, 6], [-124, 20, 1], [-108, 10]], [-96, 6], { rays: 9, scallop: 0 }); fin(S, k, [-44, top(-44) + 4], [[-64, -36, 1], [-72, -18]], [-70, top(-70) + 4]); },
     mark: marks(M.back(k.back, .4, .7), M.belly(k.belly, .66)) });
   for (const [y, s, n] of [[-17, 7, 10], [1, 5, 11]]) for (let i = 0; i < n; i++) { const x = 54 - i * 13.5, yy = y + (y < 0 ? Math.abs(i - 3) * (i > 3 ? 1.8 : .6) : i * .1); S.path(smooth([[x - s, yy, 1], [x, yy - s * .75, 1], [x + s, yy, 1], [x, yy + s * .45, 1]]), { fill: k.acc, stroke: k.line, sw: 1 }); }
-  S.path('M86 9Q94 13 100 8', { stroke: k.line, sw: 2 });
+ 
   for (let i = 0; i < 4; i++) barbel(S, k, [102 - i * 5, 1], [104 - i * 5, 14], [100 - i * 5, 22], 2.2); });
 add('Coelacanth', (S, k) => { const lobe = (x, y, dx, dy) => { limb(S, k, [[x, y], [x + dx * .55, y + dy * .6]], [15, 10]); fin(S, k, [x + dx * .5 + 6, y + dy * .55], [[x + dx + 4, y + dy], [x + dx - 8, y + dy * 1.14], [x + dx * .5 - 14, y + dy * .9]], [x + dx * .5 - 6, y + dy * .55], { rays: 7 }); };
   lobe(8, -26, -26, -34); lobe(-44, -20, -28, -30); lobe(-42, 22, -28, 30);
@@ -498,7 +482,7 @@ add('Coelacanth', (S, k) => { const lobe = (x, y, dx, dy) => { limb(S, k, [[x, y
 const billfish = (dorsal, dh, H, extra) => (S, k) => { bony(S, k, { L: 94, H, hx: .3, ped: 4, nose: 'bill', tail: 'crescent', tl: 1.15, dorsal, dh, anal: true, ah: .5, pelvic: false, ex: .6, gx: .38, ey: -7, mouth: false, scale: 4,
     mark: marks(M.back(dark(k.back, .1), .42, .7), extra(k), M.lateral(lite(k.side, .6))) });
   limb(S, k, [[78, -4], [118, -3], [165, -4]], [12, 5, 1], { fill: k.back, line: 1.4 });
-  S.path('M86 3Q76 8 66 9', { stroke: dark(k.back, .6), sw: 1.8 });
+ 
   fin(S, k, [30, H * .36], [[2, H * .9], [-22, H + 30, 1], [8, H * .82]], [24, H * .6], { rays: 4, scallop: 0 }); };
 add('Marlin', billfish('marlin', 1.25, 27, k => M.bars([.22, .32, .42, .52, .62], k.acc, 4, 5, .85)));
 add('Sailfish', billfish('sail', 1.75, 22, k => marks(M.bars([.2, .28, .36, .44, .52, .6], k.acc, 2.4, 4, .75), M.spots(14, 1.6, k.acc, 'sail'))));
@@ -506,9 +490,9 @@ add('Swordfish', (S, k) => { bony(S, k, { L: 90, H: 27, hx: .34, ped: 4, nose: '
     under: ({ S, k, top, bot }) => { fin(S, k, [34, top(34) + 4], [[8, -58], [-14, -68, 1], [6, -42]], [4, top(4) + 4], { rays: 6, scallop: 0 }); fin(S, k, [-52, bot(-52) - 3], [[-68, 24, 1], [-64, 10]], [-66, bot(-66) - 3], { rays: 3, scallop: 0 }); },
     mark: marks(M.back(dark(k.back, .15), .46, .85), M.belly(k.belly, .64)) });
   limb(S, k, [[72, -3], [130, -1], [196, -2]], [13, 6, 1], { fill: k.back, line: 1.4 });
-  S.path('M84 5Q72 12 60 11', { stroke: dark(k.back, .6), sw: 1.8 });
+ 
   fin(S, k, [24, 9], [[-6, 24], [-36, 44, 1], [-2, 26]], [18, 18], { rays: 4, scallop: 0 }); });
-add('Mahi-Mahi', (S, k) => bony(S, k, { L: 96, H: 33, hx: .5, ped: 6, nose: 'blunt', sn: 16, tail: 'fork', tl: 1.15, dorsal: 'none', anal: 'long', ah: .4, ml: .14, lip: -1, ey: 2, ex: .76, er: 6, gx: .5, scale: 4,
+add('Mahi-Mahi', (S, k) => bony(S, k, { L: 96, H: 33, hx: .5, ped: 6, nose: 'blunt', sn: 10, tail: 'fork', tl: 1.15, dorsal: 'none', anal: 'long', ah: .4, ml: .14, lip: -1, ey: 2, ex: .76, er: 6, gx: .5, scale: 4,
   under: ({ S, k, top }) => fin(S, k, [78, top(78) + 5], [[62, -52], [30, -52], [-20, -38], [-72, -18]], [-74, -5], { rays: 22, col: k.back }),
   mark: marks(M.belly(k.belly, .66), M.spots(26, 2.4, k.acc, 'mahi', { from: .08, to: .72, hi: .2, lo: .76 })) }));
 DRAW['Flying Fish'] = (S, k) => { bony(S, k, { L: 86, H: 17, ped: 5, nose: 'round', tail: 'fork', tl: 1.6, dorsal: 'soft', dh: .7, pelvic: false, pect: false, er: 8, ey: -4, ex: .74, scale: 5,
@@ -518,33 +502,33 @@ DRAW['Flying Fish'] = (S, k) => { bony(S, k, { L: 86, H: 17, ped: 5, nose: 'roun
 
 // 4. Sharks, one silhouette per genus
 const counter = k => marks(M.back(dark(k.back, .1), .42, .65), M.belly(k.belly, .62));
-add('Great White Shark', (S, k) => { const s = shark(S, k, { L: 100, H: 30, upper: 1.5, lower: 1.15, dh: 1.3, mark: marks(M.back(k.back, .44, .7), ({ S, clip }) => S.path('M108 6L86 10L68 2L50 12L30 4L8 14L-20 6L-50 10L-100 0L-100 40L108 40Z', { fill: k.belly, clip })) }); sharkFace(S, k, s.L, s.H); });
-add('Tiger Shark', (S, k) => { const s = shark(S, k, { L: 100, H: 27, snout: 'blunt', upper: 1.9, mark: marks(counter(k), M.bars([.24, .31, .38, .45, .52, .59, .66], dark(k.back, .5), 5, 5, .6)) }); sharkFace(S, k, s.L, s.H, { ex: .74 }); });
+add('Great White Shark', (S, k) => { const s = shark(S, k, { L: 100, H: 30, upper: 1.5, lower: 1.15, dh: 1.3, mark: marks(M.back(k.back, .44, .7), ({ S, clip }) => S.path('M108 6L86 10L68 2L50 12L30 4L8 14L-20 6L-50 10L-100 0L-100 40L108 40Z', { fill: k.belly, clip })) }); });
+add('Tiger Shark', (S, k) => { const s = shark(S, k, { L: 100, H: 27, snout: 'blunt', upper: 1.9, mark: marks(counter(k), M.bars([.24, .31, .38, .45, .52, .59, .66], dark(k.back, .5), 5, 5, .6)) }); });
 add('Megalodon', (S, k) => { const s = shark(S, k, { L: 98, H: 38, snout: 'blunt', upper: 1.5, lower: 1.25, dh: 1.15, mark: marks(counter(k), ({ S, clip }) => { for (const d of ['M54 -30L36 -6', 'M62 -28L46 -4', 'M-4 -20L-34 -12', 'M2 -12L-22 -4', 'M-48 2L-62 16']) { S.path(d, { stroke: lite(k.belly, .35), sw: 2.6, clip }); S.path(d, { stroke: dark(k.back, .5), sw: .8, clip }); } }) });
   S.path(smooth([[96, 12], [78, 16], [58, 27], [70, 31], [88, 24]]), { fill: '#3a0d14', stroke: k.line, sw: 1.6 }); fangs(S, 93, 13, 62, 27, 8, 10, 1); fangs(S, 88, 24, 66, 31, 6, 8, -1); });
 add('Hammerhead Shark', (S, k) => { const s = shark(S, k, { L: 90, H: 25, snout: 'hammer', upper: 2, dh: 1.55, pl: .8, mark: counter(k) });
   bodyOf(S, [[76, -8], [90, -22], [98, -42], [112, -46], [116, -22], [110, -4], [116, 20], [112, 42], [98, 40], [90, 18], [76, 8]], k, { wet: true, scale: 0, mark: M.back(k.back, .4, .5) });
-  S.path('M84 12Q76 18 64 20', { stroke: dark(k.back, .65), sw: 2.2 }); fangs(S, 82, 13, 68, 18, 4, 4, 1); });
+  });
 add('Thresher Shark', (S, k) => { limb(S, k, [[-72, -3], [-108, -22], [-150, -56], [-196, -76]], [13, 10, 6, 1], { fill: k.back, line: 1.6 });
-  const s = shark(S, k, { L: 84, H: 25, upper: .5, lower: 1, dh: 1.3, pl: 1.3, mark: counter(k) }); sharkFace(S, k, s.L, s.H, { ex: .76, er: 7.4 }); });
+  const s = shark(S, k, { L: 84, H: 25, upper: .5, lower: 1, dh: 1.3, pl: 1.3, mark: counter(k) }); });
 add('Goblin Shark', (S, k) => { const s = shark(S, k, { L: 90, H: 24, snout: 'goblin', upper: 1.9, lower: .45, dh: .8, pl: .65, mark: marks(M.back(k.back, .36, .5), M.belly(k.belly, .66), M.spots(10, 3, '#f7b8b8', 'gob', { op: .4 })) });
   S.path(smooth([[92, -1], [108, 2], [110, 8], [88, 12], [68, 16], [74, 7]]), { fill: '#6d2430', stroke: k.line, sw: 1.8 }); fangs(S, 106, 3, 76, 7, 8, 8, 1); fangs(S, 106, 8, 72, 15, 7, 6, -1); });
-add('Greenland Shark', (S, k) => { const s = shark(S, k, { L: 102, H: 29, snout: 'blunt', upper: 1.15, lower: .9, dh: .65, pl: .6, mark: marks(counter(k), M.marble(dark(k.side, .22), 'green'), M.spots(20, 2.2, lite(k.side, .35), 'green2', { op: .6 })) }); sharkFace(S, k, s.L, s.H, { ex: .72, er: 4.4 }); });
+add('Greenland Shark', (S, k) => { const s = shark(S, k, { L: 102, H: 29, snout: 'blunt', upper: 1.15, lower: .9, dh: .65, pl: .6, mark: marks(counter(k), M.marble(dark(k.side, .22), 'green'), M.spots(20, 2.2, lite(k.side, .35), 'green2', { op: .6 })) }); });
 add('Basking Shark', (S, k) => { const s = shark(S, k, { L: 104, H: 30, snout: 'point', upper: 1.6, lower: 1, dh: 1.2, gills: 0, mark: marks(counter(k), M.marble(lite(k.side, .12), 'bask')) });
   for (let i = 0; i < 5; i++) { const x = 58 - i * 9; S.path(`M${x + 2} -24Q${x - 10} 0 ${x - 2} 24`, { stroke: dark(k.back, .5), sw: 2.2 }); }
   S.path(smooth([[101, 2], [86, 6], [66, 8], [72, 24], [90, 20]]), { fill: '#2a1620', stroke: k.line, sw: 2 }); for (let i = 0; i < 4; i++) S.path(`M${92 - i * 6} 8Q${88 - i * 6} 15 ${90 - i * 6} 21`, { stroke: '#e9d8d2', sw: 1.2, sop: .7 }); });
 add('Whale Shark', (S, k) => { const s = shark(S, k, { L: 104, H: 32, snout: 'flat', upper: 1.6, lower: 1.05, dh: .95, gills: 5, mark: marks(M.back(k.back, .5, .6), ({ S, clip }) => { for (let i = 0; i < 11; i++) { const x = 66 - i * 15; S.path(`M${x} -34Q${x + 4} -8 ${x - 2} 12`, { stroke: lite(k.belly, .1), sw: 1.2, sop: .5, clip }); } for (const y of [-22, -9, 4]) S.path(`M104 ${y}Q10 ${y - 4} -100 ${y / 4}`, { stroke: lite(k.belly, .1), sw: 1.1, sop: .45, clip }); for (let r = 0; r < 4; r++) for (let i = 0; i < 13; i++) S.circle(82 - i * 14 + (r % 2) * 7, -27 + r * 12, r === 3 ? 1.6 : 2.6, { fill: '#f2f8fc', op: .92, clip }); }, M.belly(k.belly, .7)) });
-  S.path('M103 5Q88 14 66 11', { stroke: dark(k.back, .7), sw: 4.4 }); });
+  });
 add('Sawfish', (S, k) => { for (let i = 0; i < 9; i++) for (const s of [-1, 1]) { const x = 98 + i * 9; S.path(`M${x - 2.6} ${2 + s * 4}L${x - 4} ${2 + s * (13 - i * .3)}L${x + 2.6} ${2 + s * 4}Z`, { fill: '#f1ead8', stroke: k.line, sw: 1 }); }
   limb(S, k, [[78, 2], [132, 2], [182, 2]], [16, 11, 7], { fill: k.side, line: 1.6 });
-  const s = shark(S, k, { L: 90, H: 21, snout: 'flat', upper: 1.9, lower: .5, dh: 1.5, gills: 0, pl: .9, mark: counter(k) }); S.path('M82 8Q70 12 60 11', { stroke: dark(k.back, .6), sw: 1.8 });
+  const s = shark(S, k, { L: 90, H: 21, snout: 'flat', upper: 1.9, lower: .5, dh: 1.5, gills: 0, pl: .9, mark: counter(k) });
   fin(S, k, [46, 8], [[20, 28], [-6, 40, 1], [6, 20]], [26, 14], { rays: 6, scallop: 0 }); });
 add('Frilled Shark', (S, k) => { const path = [[-112, 22], [-78, 34], [-36, -8], [6, -18], [46, 16], [82, 4], [108, -8]], w = [3, 16, 27, 31, 31, 30, 27];
   const tail = ribbon(path, w); fin(S, k, [-112, 20], [[-134, 14], [-142, 34], [-116, 34]], [-92, 34]);
   fin(S, k, [-50, 14], [[-60, -20], [-76, -6]], [-68, 24]); fin(S, k, [-52, 26], [[-62, 56], [-30, 34]], [-28, 14]);
   const s = serpentine(S, k, path, w, counter(k));
   for (let i = 0; i < 6; i++) { const x = 62 - i * 5.5; S.path(`M${x + 2} -4Q${x - 7} 4 ${x - 3} 20Q${x + 2} 14 ${x + 1} 18`, { stroke: k.fin, sw: 2.6 }); }
-  S.path('M110 2Q92 10 72 8', { stroke: dark(k.back, .7), sw: 3 }); fangs(S, 106, 3, 76, 9, 8, 4.6, 1);
+ 
   fin(S, k, [46, 24], [[34, 48], [18, 42]], [28, 22]); });
 
 // 5. Rays and skates
@@ -564,7 +548,7 @@ add('Electric Ray', (S, k) => { fin(S, k, [-96, -8], [[-132, -28], [-126, 0], [-
   fin(S, k, [-44, -16], [[-64, -38], [-70, -22]], [-66, -8]); fin(S, k, [-44, 16], [[-64, 38], [-70, 22]], [-66, 8]);
   bodyOf(S, [[62, 0], [56, -30], [32, -52], [0, -56], [-30, -40], [-42, -14], [-42, 14], [-30, 40], [0, 56], [32, 52], [56, 30]], k, { scale: 0, wet: true,
     mark: marks(M.marble(dark(k.back, .25), 'torpedo2'), M.spots(26, 2.6, lite(k.side, .3), 'torpedo3', { from: .08, to: .92, hi: .1, lo: .9, op: .55 }), ({ S, clip }) => { const rnd = seeded('veins'); for (const s of [-1, 1]) { S.circle(6, s * 25, 24, { fill: S.rad([[0, k.glow, .65], [1, k.glow, 0]]), clip }); for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + rnd() * .5; let x = 6, y = s * 25, d = `M${x} ${y}`, fork = ''; for (let j = 1; j <= 3; j++) { x += Math.cos(a + rnd() - .5) * 9; y += Math.sin(a + rnd() - .5) * 9; d += `L${R(x)} ${R(y)}`; if (j === 2) fork = `M${R(x)} ${R(y)}L${R(x + Math.cos(a + 1.1) * 8)} ${R(y + Math.sin(a + 1.1) * 8)}`; } S.path(d + fork, { stroke: k.acc, sw: 3.6, sop: .35, clip }); S.path(d + fork, { stroke: lite(k.acc, .5), sw: 1.2, clip }); } } }) });
-  S.path('M50 -4Q56 0 50 4', { stroke: k.line, sw: 2 }); });
+  });
 
 // 6. Eels and serpents
 add('Moray Eel', (S, k) => { const path = [[-140, 14], [-96, -14], [-50, 16], [-6, 18], [34, -16], [70, -24]], w = [3, 17, 27, 33, 34, 38];
@@ -583,7 +567,7 @@ add('Oarfish', (S, k) => { const path = [[-150, 16], [-110, 28], [-66, -4], [-18
   for (const [x, y] of [[132, -74], [112, -82], [90, -76]]) limb(S, k, [[100, -18], [(x + 100) / 2, y + 14], [x, y]], [5, 3, 1], { fill: k.acc, line: 1 });
   serpentine(S, k, path, w, marks(M.spots(22, 2.4, dark(k.side, .35), 'oar', { from: .1, to: .9, hi: .3, lo: .75, op: .6 }), ({ S, clip }) => S.path(smooth(path, false), { stroke: '#ffffff', sw: 6, sop: .45, clip })));
   bodyOf(S, [[92, -24], [116, -18], [128, -2], [122, 8], [104, 8], [90, 0]], k, { scale: 0, wet: true });
-  mouth(S, k, 127, 0, 13, 4); limb(S, k, [[92, 4], [74, 32], [48, 44]], [4, 2.4, .8], { fill: k.acc, line: 1 }); });
+  limb(S, k, [[92, 4], [74, 32], [48, 44]], [4, 2.4, .8], { fill: k.acc, line: 1 }); });
 add('Gulper Eel', (S, k) => { limb(S, k, [[20, 4], [-28, -18], [-70, 22], [-116, 26], [-150, 0]], [30, 15, 9, 5, 2], { fill: k.back });
   S.circle(-150, 0, 11, { fill: S.rad([[0, k.glow, .95], [1, k.glow, 0]]) }); S.circle(-150, 0, 3.4, { fill: '#ffffff' });
   bodyOf(S, [[10, -8], [34, -34], [76, -42], [118, -32], [140, -18, 1], [88, -6], [72, 2], [96, 16], [136, 30, 1], [104, 46], [60, 48], [26, 30]], k, { scale: 0, wet: true, mark: M.marble(dark(k.side, .2), 'gulp') });
@@ -602,15 +586,15 @@ add('Frogfish', (S, k) => { fin(S, k, [-48, -8], [[-80, -30], [-88, 2], [-78, 28
   bodyOf(S, [[60, -16], [44, -40], [10, -46], [-28, -36], [-52, -10], [-52, 12], [-30, 36], [6, 46], [40, 40], [60, 20], [66, 2]], k, { scale: 0,
     mark: marks(M.patches([[.6, .3, .14, .16], [.28, .55, .12, .18]], [lite(k.side, .28)]), M.spots(34, 2.8, k.acc, 'frog', { from: .06, to: .8, hi: .12, lo: .86 }), M.marble(dark(k.side, .2), 'frog2')) });
   for (let i = 0; i < 16; i++) { const x = -36 + (i * 37) % 82, y = -30 + (i * 23) % 60; S.path(`M${x} ${y}Q${x - 2} ${y - 4} ${x + 1} ${y - 6}`, { stroke: dark(k.side, .35), sw: 1.6 }); }
-  S.path('M66 2Q52 -4 44 8Q38 18 24 16', { stroke: dark(k.back, .65), sw: 2.6 }); lure(S, k, [[34, -40], [46, -66], [70, -64], [78, -46]], 5);
+  lure(S, k, [[34, -40], [46, -66], [70, -64], [78, -46]], 5);
   for (const [x, y] of [[16, 30], [-30, 28]]) { limb(S, k, [[x, y - 8], [x + 8, y + 14], [x + 2, y + 26]], [18, 12, 9]); for (let i = 0; i < 3; i++) limb(S, k, [[x + 2, y + 25], [x + 10 - i * 8, y + 34]], [6, 2], { line: 1 }); } });
 const fanged = o => (S, k) => { const f = bony(S, k, { mouth: false, gill: true, scale: 0, wet: true, pelvic: false, ...o.body(k) }); o.jaws(S, k, f); };
 add('Viperfish', fanged({ body: k => ({ L: 98, H: 20, hx: .5, ped: 4, nose: 'under', tail: 'fork', tl: .8, dorsal: 'none', adipose: true, er: 7.6, ex: .74, ey: -7, gx: .48, mark: marks(M.photo(11, .78), M.spots(16, 1.2, k.glow, 'vip', { op: .7 })) }),
-  jaws: (S, k) => { S.path('M102 -2Q84 6 62 6', { stroke: k.line, sw: 2.2 }); fangs(S, 101, -3, 70, 5, 6, 15, 1); fangs(S, 104, 5, 74, 11, 5, 18, -1); lure(S, k, [[24, -19], [46, -50], [88, -52], [116, -32]], 4.2); } }));
+  jaws: (S, k) => { lure(S, k, [[24, -19], [46, -50], [88, -52], [116, -32]], 4.2); } }));
 add('Dragonfish', fanged({ body: k => ({ L: 112, H: 16, hx: .55, ped: 3.5, nose: 'blunt', sn: 2, tail: 'fork', tl: .7, dorsal: 'none', anal: 'long', ah: .5, er: 6, ex: .76, ey: -5, gx: .56, mark: marks(M.band(.46, k.acc, 3, 2, .8), M.photo(14, .76)) }),
-  jaws: (S, k) => { S.path('M113 4Q100 9 84 8', { stroke: k.line, sw: 2 }); fangs(S, 112, 3, 88, 8, 6, 9, 1); fangs(S, 108, 10, 88, 11, 5, 8, -1); barbel(S, k, [96, 13], [104, 34], [126, 40], 2.6); S.circle(127, 40, 8, { fill: S.rad([[0, k.glow, .95], [1, k.glow, 0]]) }); S.circle(127, 40, 2.6, { fill: k.glow }); } }));
+  jaws: (S, k) => { barbel(S, k, [96, 13], [104, 34], [126, 40], 2.6); S.circle(127, 40, 8, { fill: S.rad([[0, k.glow, .95], [1, k.glow, 0]]) }); S.circle(127, 40, 2.6, { fill: k.glow }); } }));
 add('Bristlemouth', fanged({ body: k => ({ L: 88, H: 17, ped: 4, nose: 'under', tail: 'fork', dorsal: 'tri', er: 6.4, ex: .72, ey: -6, gx: .42, mark: marks(M.back(k.back, .32, .6), M.photo(13, .78)) }),
-  jaws: (S, k) => { S.path('M92 -1Q72 8 46 8', { stroke: k.line, sw: 2 }); fangs(S, 90, 0, 50, 8, 14, 5, 1); fangs(S, 92, 5, 56, 11, 12, 5, -1); } }));
+  jaws: (S, k) => { } }));
 add('Fangtooth', fanged({ body: k => ({ L: 62, H: 42, hx: .42, ped: 7, nose: 'blunt', sn: 4, tail: 'fork', tl: .66, dorsal: 'tri', dh: .5, anal: true, er: 7, ex: .62, ey: -18, gx: .18, scale: 6, wet: false, mark: marks(M.spots(24, 3, dark(k.side, .35), 'fang', { to: .6 })) }),
   jaws: (S, k) => { S.path(smooth([[62, 0, 1], [44, 4], [26, 16], [34, 26], [58, 20]]), { fill: '#230a12', stroke: k.line, sw: 1.8 }); fangs(S, 60, 2, 30, 14, 5, 15, 1); fangs(S, 58, 19, 36, 25, 4, 17, -1); } }));
 add('Tripodfish', (S, k) => { for (const [from, knee, foot] of [[[24, 8], [34, 44], [52, 84]], [[14, 10], [0, 46], [-16, 84]], [[-82, 4], [-112, 36], [-126, 84]]]) limb(S, k, [from, knee, foot], [3.6, 2.4, 1.4], { fill: k.fin, line: .9 });
@@ -620,13 +604,13 @@ add('Blobfish', (S, k) => { fin(S, k, [-54, -2], [[-88, -16], [-92, 12], [-86, 3
   bodyOf(S, [[58, -30], [24, -48], [-18, -34], [-52, -6], [-66, 14], [-50, 36], [-8, 50], [34, 56], [66, 46], [80, 22], [74, -6]], k, { scale: 0, wet: true, mark: marks(M.belly(k.belly, .7, .6), M.spots(16, 3, dark(k.side, .18), 'blob', { op: .5 })) });
   bodyOf(S, [[70, -4], [84, 6], [90, 22], [82, 34], [74, 28], [70, 14]], k, { scale: 0, line: 1.8, wet: true });
  
-  S.path('M44 36Q66 20 86 40', { stroke: dark(k.back, .55), sw: 3.4 }); fin(S, k, [6, 20], [[-18, 24], [-16, 46], [6, 44]], [18, 30], { scallop: 3 }); });
+  fin(S, k, [6, 20], [[-18, 24], [-16, 46], [6, 44]], [18, 30], { scallop: 3 }); });
 add('Chimaera', (S, k) => { limb(S, k, [[-50, 2], [-100, 6], [-146, -2], [-182, 8]], [16, 9, 4, .8], { fill: k.side });
   fin(S, k, [-54, 6], [[-96, 24], [-130, 8]], [-112, 4]);
   bony(S, k, { L: 76, H: 29, hx: .45, ped: 8, nose: 'blunt', tail: 'none', dorsal: 'none', anal: false, pelvic: false, pect: false, er: 9.6, ex: .66, ey: -7, gx: .3, mouth: false, scale: 0, wet: true,
     under: ({ S, k, top }) => { fin(S, k, [30, top(30) + 5], [[14, -64], [0, -70, 1], [-12, -36]], [-12, top(-12) + 4], { rays: 6 }); fin(S, k, [-18, top(-18) + 4], [[-40, -34], [-72, -20]], [-70, top(-70) + 3], { rays: 12 }); },
     mark: marks(M.back(k.back, .3, .5), M.band(.5, k.acc, 4, 6, .9), M.marble(dark(k.side, .16), 'chim')) });
-  S.path('M74 8Q68 16 58 13', { stroke: k.line, sw: 2 }); S.path('M72 -2Q52 6 40 -4Q34 -10 40 -20', { stroke: dark(k.back, .3), sw: 1.2, sop: .7 });
+  S.path('M72 -2Q52 6 40 -4Q34 -10 40 -20', { stroke: dark(k.back, .3), sw: 1.2, sop: .7 });
   fin(S, k, [30, 6], [[6, 22], [-26, 54, 1], [6, 40]], [22, 18], { rays: 9, scallop: 2 }); });
 add('Rattail', (S, k) => { limb(S, k, [[-34, 2], [-84, 8], [-130, 4], [-176, 14]], [20, 11, 5, .8], { fill: k.side }); fin(S, k, [-40, 8], [[-96, 24], [-152, 14]], [-140, 6], { rays: 18, scallop: 1 }); fin(S, k, [-44, -6], [[-96, -8], [-150, 2]], [-138, 6], { rays: 14, scallop: 1 });
   bony(S, k, { L: 70, H: 29, hx: .45, ped: 9, nose: 'under', ml: .24, droop: 3, lip: 4, tail: 'none', dorsal: 'none', anal: false, pelvic: true, er: 11, ex: .66, ey: -7, gx: .28, scale: 7,
@@ -634,7 +618,7 @@ add('Rattail', (S, k) => { limb(S, k, [[-34, 2], [-84, 8], [-130, 4], [-176, 14]
   barbel(S, k, [58, 18], [60, 28], [54, 34], 2.6); });
 add('Snailfish', (S, k) => { fin(S, k, [20, -28], [[-30, -46], [-92, -24], [-134, -2]], [-100, 2], { rays: 22, scallop: 1 }); fin(S, k, [10, 24], [[-36, 38], [-94, 20], [-134, -2]], [-100, -2], { rays: 20, scallop: 1 });
   bodyOf(S, [[74, 4], [62, -26], [30, -36], [-6, -28], [-50, -10], [-118, -3], [-118, 3], [-50, 10], [-6, 26], [34, 30], [64, 22]], k, { scale: 0, wet: true, op: .9, mark: marks(M.belly(k.belly, .66), ({ S, clip }) => { for (let i = 0; i < 8; i++) S.path(`M${20 - i * 14} -20Q${8 - i * 14} 0 ${20 - i * 14} 18`, { stroke: dark(k.side, .2), sw: 1, sop: .4, clip }); }) });
-  mouth(S, k, 73, 8, 16, 3, true); for (let i = 0; i < 6; i++) limb(S, k, [[34, 14], [14 - i * 4, 30 + i * 3], [4 - i * 9, 40 + i]], [3, 1.8, .6], { fill: k.belly, line: .8 }); });
+  for (let i = 0; i < 6; i++) limb(S, k, [[34, 14], [14 - i * 4, 30 + i * 3], [4 - i * 9, 40 + i]], [3, 1.8, .6], { fill: k.belly, line: .8 }); });
 add('Wolffish', (S, k) => { const f = bony(S, k, { L: 100, H: 28, hx: .5, ped: 7, nose: 'blunt', sn: 4, tail: 'fan', tl: .65, dorsal: 'long', dh: .6, anal: 'long', ah: .5, pelvic: false, er: 6.4, ex: .72, ey: -13, gx: .46, mouth: false, scale: 0, wet: true,
     mark: marks(M.bars([.2, .32, .44, .56, .68], k.acc, 9, -6, .75), M.marble(dark(k.side, .15), 'wolf')) });
   S.path(smooth([[100, 4, 1], [82, 4], [62, 12], [76, 20], [94, 17]]), { fill: '#3a0f18', stroke: k.line, sw: 1.8 }); fangs(S, 98, 5, 70, 10, 5, 10, 1); fangs(S, 93, 17, 74, 19, 4, 9, -1); S.path('M100 3Q90 -4 78 0', { stroke: dark(k.back, .5), sw: 3 }); });
@@ -644,7 +628,7 @@ add('Flounder', (S, k) => { const rim = [[80, 2], [66, -24], [28, -46], [-14, -4
   fin(S, k, [-66, -8], [[-100, -24], [-108, 0], [-100, 24]], [-66, 8]);
   fin(S, k, [62, -20], [[36, -56], [0, -64], [-38, -52], [-70, -24]], [-58, -14], { rays: 24, scallop: 2.6 }); fin(S, k, [58, 24], [[34, 56], [0, 64], [-38, 52], [-70, 24]], [-58, 14], { rays: 24, scallop: 2.6 });
   const b = bodyOf(S, rim, k, { scale: 5, mark: marks(M.patches([[.3, .34, .08, .1], [.55, .68, .1, .1], [.66, .3, .06, .08]], [dark(k.side, .2)]), M.spots(30, 3, k.acc, 'flat', { from: .08, to: .76, hi: .12, lo: .88 }), M.spots(18, 2, lite(k.side, .4), 'flat2', { to: .8, hi: .15, lo: .85 })) });
-  S.path('M50 -4Q10 -14 -10 -2Q-30 6 -68 0', { stroke: dark(k.side, .35), sw: 1.6, sop: .8 }); gill(S, k, b, 40, .46); mouth(S, k, 79, 4, 14, 6, true);
+  S.path('M50 -4Q10 -14 -10 -2Q-30 6 -68 0', { stroke: dark(k.side, .35), sw: 1.6, sop: .8 }); gill(S, k, b, 40, .46);
   fin(S, k, [30, 4], [[10, -4], [2, 10], [14, 16]], [28, 12], { rays: 6 }); });
 add('Lionfish', (S, k) => { const ray = (from, mid, end, band) => { limb(S, k, [from, mid, end], [5.4, 3.4, 1.2], { fill: k.belly, line: 1 }); S.path(smooth([from, mid, end], false), { stroke: k.back, sw: 2.6, op: .8 }); };
   const fanFin = (ox, oy, ends) => { fin(S, k, [ox + 10, oy], ends.map(([x, y]) => [ox + (x - ox) * .72, oy + (y - oy) * .72]), [ox - 10, oy], { rays: 0, scallop: 5, op: .6 }); for (const [x, y] of ends) ray([ox, oy], [(ox + x) / 2 + 3, (oy + y) / 2], [x, y]); };
@@ -662,7 +646,7 @@ add('Seahorse', (S, k) => { const path = [[16, -44], [4, -16], [22, 14], [12, 46
   bodyOf(S, [[10, -72], [28, -72], [40, -60], [36, -46], [20, -38], [6, -46], [4, -60]], k, { scale: 0, mark: M.spots(8, 2, lite(k.side, .45), 'sh') });
   fin(S, k, [10, -68], [[4, -88], [14, -80], [20, -92], [24, -78]], [26, -70], { rays: 4, scallop: 1 });
   for (const [x, y] of [[-8, -20], [-6, -2], [4, 34], [22, -36]]) limb(S, k, [[x + 8, y], [x - 6, y - 3]], [7, 2], { line: 1 });
-  mouth(S, k, 66, -42, 7, 1); });
+  });
 
 // 9. Cephalopods
 const arm = (S, k, pts, w, n) => limb(S, k, pts, [w, w * .66, w * .36, 2], { suckers: n });
@@ -670,13 +654,13 @@ add('Octopus', (S, k) => { const behind = { ...k, side: dark(k.side, .18) };
   for (const p of [[[-20, 8], [-54, 34], [-86, 30], [-92, 6]], [[-10, 16], [-30, 54], [-58, 74], [-84, 62]], [[14, 16], [30, 56], [60, 74], [86, 58]], [[24, 8], [58, 32], [90, 28], [94, 2]]]) arm(S, behind, p, 17, 9);
   for (const p of [[[-24, 12], [-44, 46], [-34, 76], [-56, 92]], [[-6, 20], [-12, 54], [4, 78], [-14, 98]], [[10, 20], [22, 52], [10, 80], [32, 94]], [[24, 14], [48, 46], [70, 48], [76, 76]]]) arm(S, k, p, 19, 10);
   bodyOf(S, [[-30, 14], [-40, -20], [-34, -56], [-4, -76], [30, -66], [42, -36], [34, -6], [30, 16], [2, 26]], k, { scale: 0, wet: true, mark: marks(M.spots(22, 4, lite(k.side, .3), 'octo', { hi: .06, lo: .6, op: .7 }), M.marble(dark(k.side, .14), 'octo2')) });
-  S.path('M-2 8Q8 14 18 8', { stroke: k.line, sw: 2 }); });
+  });
 add('Dumbo Octopus', (S, k) => { for (const s of [-1, 1]) fin(S, k, [s * 26, -46], [[s * 62, -74], [s * 86, -52], [s * 68, -26]], [s * 34, -20], { rays: 8, scallop: 3 });
   const arms = [[-30, -62, 56], [-14, -36, 66], [2, -4, 72], [16, 30, 68], [30, 60, 54]];
   fin(S, k, [-38, 14], [[-60, 50], [-30, 52], [-8, 64], [10, 54], [32, 64], [46, 48], [62, 48]], [40, 14], { rays: 8, scallop: 5 });
   for (const [x, e, y] of arms) limb(S, k, [[x, 8], [(x + e) / 2, y - 18], [e, y]], [17, 10, 3], { suckers: 5 });
   bodyOf(S, [[-40, 12], [-46, -30], [-26, -64], [6, -74], [34, -60], [48, -28], [42, 14], [2, 26]], k, { scale: 0, wet: true, mark: marks(M.spots(16, 3.6, dark(k.side, .28), 'dumbo', { hi: .05, lo: .5, op: .7 }), M.belly(k.belly, .76, .6)) });
-  S.path('M-4 9Q2 15 9 9', { stroke: k.line, sw: 2 }); });
+  });
 add('Cuttlefish', (S, k) => { for (const [y, ey] of [[-10, -28], [-3, -10], [4, 10], [10, 28]]) limb(S, k, [[50, y], [80, y + (ey - y) * .3], [106, ey], [118, ey + 8]], [13, 8, 4, 1.4], { suckers: 6 });
   const skirt = Array.from({ length: 15 }, (_, i) => [-72 + i * 9.6, 0]);
   fin(S, k, [-74, -6], skirt.map(([x], i) => [x, -38 - (i % 2) * 7 + Math.abs(i - 7) * 2.2]), [66, -10], { rays: 30, scallop: 2, col: lite(k.side, .25) });
@@ -708,9 +692,9 @@ const crab = king => (S, k) => {
   for (const s of [-1, 1]) { limb(S, k, [[s * 30, -8], [s * 62, -16], [s * 56, -42]], [15, 12, 11]); claw(S, k, s * 56, -46, king ? 1.05 : 1.15, -s); }
   const shell = king ? [[0, -34], [26, -30], [46, -20, 1], [44, -6], [54, 6, 1], [40, 14], [22, 32], [0, 36], [-22, 32], [-40, 14], [-54, 6, 1], [-44, -6], [-46, -20, 1], [-26, -30]]
     : [[0, -26], [30, -26], [46, -20], [62, -4, 1], [46, 4], [34, 24], [0, 30], [-34, 24], [-46, 4], [-62, -4, 1], [-46, -20], [-30, -26]];
-  bodyOf(S, shell, k, { scale: 0, mark: marks(M.spots(40, king ? 3.4 : 2.4, dark(k.side, .28), 'crab', { from: .08, to: .9, hi: .1, lo: .7 }), ({ S, clip }) => { S.path('M-30 -6Q-14 8 0 -4Q14 8 30 -6M-18 18Q0 8 18 18', { stroke: dark(k.side, .35), sw: 2.4, clip }); }) });
+  bodyOf(S, shell, k, { scale: 0, mark: marks(M.spots(40, king ? 3.4 : 2.4, dark(k.side, .28), 'crab', { from: .08, to: .9, hi: .1, lo: .7 }), ({ S, clip }) => { S.path('M-30 -6Q-14 8 0 -4Q14 8 30 -6', { stroke: dark(k.side, .35), sw: 2.4, clip }); }) });
   if (king) for (const [x, y] of [[-26, -18], [0, -24], [26, -18], [-12, -2], [12, -2], [-38, 2], [38, 2], [0, 14]]) S.path(`M${x - 4} ${y + 3}L${x} ${y - 8}L${x + 4} ${y + 3}Z`, { fill: lite(k.side, .35), stroke: k.line, sw: 1.1 });
-  for (const s of [-1, 1]) S.path(`M${s * 3} 25Q${s * 9} 34 ${s * 2} 38`, { stroke: k.line, sw: 2 }); };
+  };
 add('Blue Crab', crab(false)); add('King Crab', crab(true));
 add('Hermit Crab', (S, k) => { const shellK = { ...k, back: mix('#8a5a2c', k.side, .18), side: mix('#d9a066', k.side, .12), belly: '#f6e0b8', fin: '#b98048' };
   legs(S, k, [[[30, 18], [58, 22], [72, 44], [68, 60]], [[18, 26], [36, 44], [36, 58], [28, 68]]], 10);
@@ -740,12 +724,12 @@ add('Giant Isopod', (S, k) => { for (let i = 0; i < 6; i++) { const x = 44 - i *
 add('Starfish', (S, k) => { const tips = [-90, -18, 54, 126, 198].map(a => a * Math.PI / 180), pts = [];
   for (const a of tips) { const at = (d, r, c) => [Math.cos(a + d) * r, Math.sin(a + d) * r, c]; pts.push(at(-.34, 36), at(-.09, 72), at(0, 79), at(.09, 72), at(.34, 36)); }
   bodyOf(S, pts, k, { scale: 0, fill: S.rad([[0, lite(k.side, .25)], [.55, k.side], [1, dark(k.back, .1)]]), mark: ({ S, clip }) => { const rnd = seeded('star'); for (const a of tips) { for (let i = 1; i < 8; i++) { const r = i * 9.4, x = Math.cos(a) * r, y = Math.sin(a) * r; S.circle(x, y, 4.2 - i * .34, { fill: lite(k.belly, .2), stroke: dark(k.side, .25), sw: .8, clip }); for (const s of [-1, 1]) S.circle(x - Math.sin(a) * s * (12 - i), y + Math.cos(a) * s * (12 - i), 1.7, { fill: lite(k.side, .4), clip }); } } for (let i = 0; i < 70; i++) S.circle(rnd() * 120 - 60, rnd() * 120 - 60, 1.1, { fill: dark(k.side, .3), clip }); } });
-  S.path('M-5 7Q0 11 5 7', { stroke: k.line, sw: 1.8 }); });
+  });
 add('Sea Urchin', (S, k) => { const rnd = seeded('urchin');
   for (let i = 0; i < 74; i++) { const a = i / 74 * Math.PI * 2 + rnd() * .1, r = (i % 2 ? 76 : 58) + rnd() * 10, c = Math.cos(a), s = Math.sin(a); S.path(`M${R(c * 26 - s * 3.6)} ${R(s * 26 + c * 3.6)}L${R(c * r)} ${R(s * r)}L${R(c * 26 + s * 3.6)} ${R(s * 26 - c * 3.6)}Z`, { fill: i % 2 ? k.back : k.side, stroke: k.line, sw: .8 }); }
   bodyOf(S, Array.from({ length: 14 }, (_, i) => [Math.cos(i / 14 * Math.PI * 2) * 37, Math.sin(i / 14 * Math.PI * 2) * 35]), k, { scale: 0, mark: ({ S, clip }) => { for (let i = 0; i < 46; i++) S.circle(rnd() * 70 - 35, rnd() * 66 - 33, 1.5 + rnd() * 1.6, { fill: lite(k.side, .5), op: .8, clip }); } });
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + .2; S.path(`M${R(Math.cos(a) * 24)} ${R(Math.sin(a) * 22)}L${R(Math.cos(a) * 47)} ${R(Math.sin(a) * 45)}`, { stroke: lite(k.side, .25), sw: 1.6 }); }
-  S.path('M-4 9Q1 13 6 9', { stroke: k.line, sw: 2 }); });
+  });
 add('Jellyfish', (S, k) => { const nettle = k.name === 'Sea Nettle';
   for (let i = 0; i < 9; i++) { const x = -48 + i * 12; spine(S, [[x, 0], [x - 9, 28], [x + 7, 52], [x - 7, 78], [x + 3, 100 + (i % 3) * 14]], mix(k.fin, k.side, .5), nettle ? 1.8 : 1.3); }
   for (let i = 0; i < 4; i++) { const x = -24 + i * 16; limb(S, k, [[x, -6], [x - 12, 22], [x + 8, 46], [x - 8, 70], [x + 2, 92 + (i % 2) * 12]], [13, 11, 8, 5, 1.6], { fill: k.fin, line: 1, op: .78 }); }
@@ -761,16 +745,16 @@ add('Nautilus', (S, k) => { for (let i = 0; i < 9; i++) { const y = -2 + i * 5.6
 // 11. Mammals and reptiles
 add('Orca', (S, k) => { const s = whale(S, k, { L: 100, H: 33, head: 'round', dorsal: 0, fl: .9, mark: marks(({ S, clip }) => { S.path('M108 12Q70 14 40 16Q10 18 -4 6Q-26 -8 -46 -2Q-30 8 -16 12Q-40 22 -52 40L110 40Z', { fill: '#f6f9fc', clip }); S.path(smooth([[44, -6], [56, -16], [74, -18], [72, -9], [58, -4]]), { fill: '#f6f9fc', clip }); S.path('M-20 -30Q-40 -18 -52 -24Q-36 -30 -20 -30Z', { fill: '#9fb0c4', clip }); }) });
   fin(S, k, [14, -30], [[-4, -68], [-22, -88, 1], [-18, -56], [-26, -34]], [-22, -27], { rays: 6, scallop: 0, op: .98 });
-  S.path('M100 11Q84 17 66 15', { stroke: k.line, sw: 2.4 }); s.flipper(); });
+  s.flipper(); });
 add('Sperm Whale', (S, k) => { const s = whale(S, k, { L: 104, H: 34, head: 'square', dorsal: .45, fl: .55, mark: marks(counter(k), ({ S, clip }) => { for (let i = 0; i < 9; i++) S.path(`M${20 - i * 11} -34Q${11 - i * 11} -20 ${20 - i * 11} -8Q${29 - i * 11} 6 ${18 - i * 11} 22`, { stroke: dark(k.side, .28), sw: 1.4, sop: .7, clip }); for (const d of ['M84 -20L60 -12', 'M94 -6L76 -2', 'M70 -26L56 -24']) S.path(d, { stroke: lite(k.side, .4), sw: 1.6, sop: .8, clip }); }) });
-  S.path('M96 15Q74 17 52 14', { stroke: '#f1e9e4', sw: 4 }); fangs(S, 94, 15, 62, 14, 8, 4, 1); S.path('M94 -30Q98 -35 102 -31', { stroke: k.line, sw: 2 }); s.flipper(); });
+  S.path('M94 -30Q98 -35 102 -31', { stroke: k.line, sw: 2 }); s.flipper(); });
 add('Humpback Whale', (S, k) => { const s = whale(S, k, { L: 102, H: 32, head: 'round', dorsal: .4, fl: 1.5, pleats: 7, mark: marks(M.back(dark(k.back, .1), .5, .7), M.belly(k.belly, .66), M.spots(8, 2.4, '#e8f0f6', 'hump', { op: .7, to: .6 })) });
-  S.path('M102 7Q70 -2 46 16', { stroke: dark(k.back, .6), sw: 2.4 }); for (const [x, y] of [[92, -6], [84, -13], [74, -18], [96, 3], [64, -23]]) S.circle(x, y, 2.8, { fill: lite(k.back, .15), stroke: k.line, sw: 1 });
+  for (const [x, y] of [[92, -6], [84, -13], [74, -18], [96, 3], [64, -23]]) S.circle(x, y, 2.8, { fill: lite(k.back, .15), stroke: k.line, sw: 1 });
   s.flipper(); });
 const toothed = tusk => (S, k) => { if (tusk) { const t = [[82, -4], [190, -44]]; limb(S, k, [t[0], [140, -24], t[1]], [8, 5, 1], { fill: '#f1e6c8', line: 1.2 }); for (let i = 1; i < 16; i++) { const x = 94 + i * 6, y = -6 - i * 2.37, w = 4 * (1 - i / 18); S.path(`M${R(x - w)} ${R(y - w * .2)}Q${R(x + 1)} ${R(y - 1)} ${R(x + w * .4)} ${R(y + w)}`, { stroke: '#8c7a52', sw: 1.2 }); } }
   const s = whale(S, k, { L: 90, H: 30, head: 'melon', dorsal: 0, fl: .5, mark: marks(counter(k), tusk && M.spots(56, 3, dark(k.back, .45), 'nar', { from: .04, to: .82, hi: .04, lo: .6, op: .7 }), !tusk && M.belly(k.belly, .72, .5)) });
   if (!tusk) S.path('M-20 -30Q0 -36 16 -31', { stroke: k.line, sw: 1.6, sop: .7 });
-  S.path('M86 13Q76 18 64 14', { stroke: dark(k.back, .6), sw: 2.2 }); s.flipper(); };
+  s.flipper(); };
 add('Narwhal', toothed(true)); add('Beluga', toothed(false));
 add('Sea Turtle', (S, k) => { const leather = /Leatherback/.test(k.name), skin = { ...k, back: k.fin, side: lite(k.fin, .2), belly: k.belly };
   const flipper = pts => bodyOf(S, pts, skin, { scale: 8, line: 1.8, mark: M.spots(18, 3, dark(k.fin, .35), 'flip', { from: .05, to: .9, hi: .1, lo: .85 }) });
@@ -781,7 +765,7 @@ add('Sea Turtle', (S, k) => { const leather = /Leatherback/.test(k.name), skin =
     else for (const [x, y, r] of [[30, -12, 15], [2, -24, 18], [-30, -18, 17], [-52, -2, 12], [-16, 2, 15], [18, 6, 13], [44, 4, 10]]) { const hex = starShape(x, y, r, r * .9); S.path(smooth(hex.map(p => [p[0], p[1], 1])), { stroke: dark(k.back, .45), sw: 2.2, clip }); S.path(smooth(starShape(x, y, r * .55, r * .48)), { stroke: lite(k.side, .35), sw: 1.4, sop: .8, clip }); } } });
   S.path('M-70 8Q-20 30 60 9', { stroke: mix(k.belly, k.fin, .3), sw: 7 }); S.path('M-70 8Q-20 30 60 9', { stroke: k.line, sw: 1.4 });
   flipper([[26, 12], [30, 44], [0, 68], [-42, 70], [-12, 46], [4, 14]]);
-  S.path('M110 0Q98 4 88 2', { stroke: k.line, sw: 2 }); });
+  });
 
 // 12. Prehistoric and mythic
 add('Dunkleosteus', (S, k) => { fin(S, k, [-58, -5], [[-96, -26], [-132, -58, 1], [-112, -12], [-104, 2], [-116, 30, 1], [-90, 20]], [-56, 10], { rays: 11, scallop: 1.4 });
@@ -804,7 +788,7 @@ add('Plesiosaur', (S, k) => { const skin = { ...k, back: k.fin, side: lite(k.fin
   limb(S, k, [[18, -8], [66, -20], [68, -66], [96, -92], [116, -88]], [34, 21, 16, 14, 13], { fill: k.side });
   bodyOf(S, [[40, -4], [22, -28], [-14, -34], [-52, -24], [-72, -2], [-52, 18], [-10, 24], [26, 16]], k, { scale: 7, mark: marks(M.back(k.back, .34, .7), M.belly(k.belly, .68), M.spots(18, 4, k.acc, 'ples', { hi: .2, lo: .55, op: .7 })) });
   bodyOf(S, [[104, -100], [124, -102], [146, -88], [144, -80], [122, -78], [106, -80]], k, { scale: 6 });
-  S.path('M146 -86Q132 -80 118 -83', { stroke: k.line, sw: 1.8 }); fangs(S, 144, -85, 126, -81, 5, 5, 1);
+ 
   paddle([[4, 6], [2, 40], [-28, 64], [-56, 68], [-36, 44], [-26, 10]]); paddle([[-36, 10], [-42, 30], [-66, 48], [-86, 46], [-66, 30], [-56, 8]]); });
 add('Hippocampus', (S, k) => { const tail = [[10, 4], [-30, 22], [-74, 34], [-106, 10], [-92, -20], [-68, -14], [-72, 4], [-84, 2]];
   fin(S, k, [-92, -16], [[-132, -44], [-126, -10], [-140, 14], [-102, 2]], [-90, 2], { rays: 12, scallop: 3 });
@@ -816,7 +800,7 @@ add('Hippocampus', (S, k) => { const tail = [[10, 4], [-30, 22], [-74, 34], [-10
   fin(S, k, [54, -72], [[22, -84], [30, -62], [2, -56], [24, -44], [-2, -26], [24, -24]], [32, -34], { rays: 16, scallop: 4 });
   bodyOf(S, [[46, -68], [60, -84], [78, -80], [106, -56], [108, -44], [96, -40], [80, -48], [66, -48], [50, -52]], k, { scale: 6 });
   for (const x of [60, 70]) fin(S, k, [x - 5, -78], [[x - 8, -100, 1]], [x + 5, -77], { rays: 3, scallop: 0 });
-  S.circle(101, -49, 2, { fill: k.line }); S.path('M106 -44Q96 -42 88 -47', { stroke: k.line, sw: 1.8 }); leg([[34, 8], [66, 10], [76, 34]], k); });
+  S.circle(101, -49, 2, { fill: k.line }); leg([[34, 8], [66, 10], [76, 34]], k); });
 add('Sea Serpent', (S, k) => { const path = [[-150, 30], [-118, -8], [-78, -18], [-48, 34], [-10, 38], [20, -30], [52, -52], [86, -34]], w = [3, 13, 20, 26, 28, 28, 27, 26];
   const r = ribbon(path, w); crest(S, k, r, w, .08, .94, 17, 17, -1);
   fin(S, k, [-148, 28], [[-184, 14], [-166, 34], [-180, 56]], [-142, 36], { rays: 9, scallop: 3 }); fin(S, k, [-52, 28], [[-76, 60], [-46, 56]], [-32, 36]);
